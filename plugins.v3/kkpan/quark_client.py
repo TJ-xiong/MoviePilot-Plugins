@@ -16,7 +16,6 @@ import re
 import time
 import uuid
 from email.utils import formatdate
-from http.cookies import SimpleCookie
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import requests
@@ -159,18 +158,11 @@ class QuarkClient:
         self._apply_cookie_header()
 
     def _update_cookies_from_response(self, resp: requests.Response) -> bool:
-        """跟踪 Set-Cookie 中的 __puus/__pus，自动刷新登录态。"""
+        """跟踪响应 Cookie 中的 __puus/__pus，自动刷新登录态。"""
         incoming: Dict[str, str] = {}
-        for cookie_header in resp.headers.get_all("Set-Cookie") or getattr(resp.raw, "headers", {}).get_all("Set-Cookie", []):
-            parsed = SimpleCookie()
-            try:
-                parsed.load(cookie_header)
-            except Exception:
-                continue
-            for name in ("__puus", "__pus"):
-                morsel = parsed.get(name)
-                if morsel and morsel.value:
-                    incoming[name] = morsel.value
+        for name in ("__puus", "__pus"):
+            if name in resp.cookies and resp.cookies.get(name):
+                incoming[name] = resp.cookies.get(name)
 
         if not incoming:
             return False
@@ -398,9 +390,10 @@ class QuarkClient:
         api_parent_id = parent_id if parent_id != "0" else self.root_folder_id
 
         # 冲突处理
-        target_name = self._resolve_conflict(api_parent_id, target_name, conflict_policy)
-        if target_name is None:
+        resolved_name = self._resolve_conflict(api_parent_id, target_name, conflict_policy)
+        if resolved_name is None:
             return {"skipped": True, "file_name": target_name}
+        target_name = resolved_name
 
         if progress_callback:
             progress_callback(0, file_size, "正在准备上传")
