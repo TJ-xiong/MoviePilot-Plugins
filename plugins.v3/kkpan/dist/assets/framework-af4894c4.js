@@ -1,39 +1,28 @@
-import { importShared } from './__federation_fn_import-JrT3xvdd.js';
+import { importShared } from './__federation_fn_import-054b33c3.js';
+
+/* eslint-disable no-console */
 
 // Utilities
-const {effectScope,onScopeDispose,watch: watch$5} = await importShared('vue');
+const {warn} = await importShared('vue');
 
-
-// Types
-
-function useToggleScope(source, fn) {
-  let scope;
-  function start() {
-    scope = effectScope();
-    scope.run(() => fn.length ? fn(() => {
-      scope?.stop();
-      start();
-    }) : fn());
-  }
-  watch$5(source, active => {
-    if (active && !scope) {
-      start();
-    } else if (!active) {
-      scope?.stop();
-      scope = undefined;
-    }
-  }, {
-    immediate: true
-  });
-  onScopeDispose(() => {
-    scope?.stop();
-  });
+function consoleWarn(message) {
+  warn(`Vuetify: ${message}`);
+}
+function consoleError(message) {
+  warn(`Vuetify error: ${message}`);
+}
+function deprecate(original, replacement) {
+  replacement = Array.isArray(replacement) ? replacement.slice(0, -1).map(s => `'${s}'`).join(', ') + ` or '${replacement.at(-1)}'` : `'${replacement}'`;
+  warn(`[Vuetify UPGRADE] '${original}' is deprecated, use ${replacement} instead.`);
 }
 
 const IN_BROWSER = typeof window !== 'undefined';
 const SUPPORTS_INTERSECTION = IN_BROWSER && 'IntersectionObserver' in window;
 const SUPPORTS_TOUCH = IN_BROWSER && ('ontouchstart' in window || window.navigator.maxTouchPoints > 0);
 const SUPPORTS_EYE_DROPPER = IN_BROWSER && 'EyeDropper' in window;
+const SUPPORTS_MATCH_MEDIA = IN_BROWSER && 'matchMedia' in window && typeof window.matchMedia === 'function';
+const PREFERS_REDUCED_MOTION = () => SUPPORTS_MATCH_MEDIA && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const IS_WEBKIT = IN_BROWSER && CSS?.supports?.('-webkit-backdrop-filter', 'none');
 
 function _classPrivateFieldInitSpec(e, t, a) { _checkPrivateRedeclaration(e, t), t.set(e, a); }
 function _checkPrivateRedeclaration(e, t) { if (t.has(e)) throw new TypeError("Cannot initialize the same private elements twice on an object"); }
@@ -41,7 +30,7 @@ function _classPrivateFieldSet(s, a, r) { return s.set(_assertClassBrand(s, a), 
 function _classPrivateFieldGet(s, a) { return s.get(_assertClassBrand(s, a)); }
 function _assertClassBrand(e, t, n) { if ("function" == typeof e ? e === t : e.has(t)) return arguments.length < 3 ? t : n; throw new TypeError("Private element is not present on this object"); }
 // Utilities
-const {capitalize,Comment,computed: computed$8,Fragment,isVNode,reactive: reactive$4,readonly: readonly$1,shallowRef: shallowRef$4,toRefs: toRefs$1,unref: unref$2,watchEffect: watchEffect$3} = await importShared('vue');
+const {camelize,capitalize,Comment,Fragment,isProxy,isReactive,isRef,isVNode,reactive: reactive$4,shallowRef: shallowRef$5,toRaw: toRaw$1,toRef: toRef$6,unref: unref$1,watchEffect: watchEffect$3} = await importShared('vue');
 function getNestedValue(obj, path, fallback) {
   const last = path.length - 1;
   if (last < 0) return obj === undefined ? fallback : obj;
@@ -53,23 +42,6 @@ function getNestedValue(obj, path, fallback) {
   }
   if (obj == null) return fallback;
   return obj[path[last]] === undefined ? fallback : obj[path[last]];
-}
-function deepEqual(a, b) {
-  if (a === b) return true;
-  if (a instanceof Date && b instanceof Date && a.getTime() !== b.getTime()) {
-    // If the values are Date, compare them as timestamps
-    return false;
-  }
-  if (a !== Object(a) || b !== Object(b)) {
-    // If the values aren't objects, they were already checked for equality
-    return false;
-  }
-  const props = Object.keys(a);
-  if (props.length !== Object.keys(b).length) {
-    // Different number of props, don't bother to check
-    return false;
-  }
-  return props.every(p => deepEqual(a[p], b[p]));
 }
 function getObjectValueByPath(obj, path, fallback) {
   // credit: http://stackoverflow.com/questions/6491463/accessing-nested-javascript-objects-with-string-key#comment55278413_6491621
@@ -103,12 +75,14 @@ function convertToUnit(str) {
   let unit = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 'px';
   if (str == null || str === '') {
     return undefined;
-  } else if (isNaN(+str)) {
+  }
+  const num = Number(str);
+  if (isNaN(num)) {
     return String(str);
-  } else if (!isFinite(+str)) {
+  } else if (!isFinite(num)) {
     return undefined;
   } else {
-    return `${Number(str)}${unit}`;
+    return `${num}${unit}`;
   }
 }
 function isObject(obj) {
@@ -129,27 +103,6 @@ function refElement(obj) {
   }
   return obj;
 }
-
-// KeyboardEvent.keyCode aliases
-const keyCodes = Object.freeze({
-  enter: 13,
-  tab: 9,
-  delete: 46,
-  esc: 27,
-  space: 32,
-  up: 38,
-  down: 40,
-  left: 37,
-  right: 39,
-  end: 35,
-  home: 36,
-  del: 46,
-  backspace: 8,
-  insert: 45,
-  pageup: 33,
-  pagedown: 34,
-  shift: 16
-});
 const keyValues = Object.freeze({
   enter: 'Enter',
   tab: 'Tab',
@@ -178,10 +131,9 @@ function has(obj, key) {
 // Array of keys
 function pick(obj, paths) {
   const found = {};
-  const keys = new Set(Object.keys(obj));
-  for (const path of paths) {
-    if (keys.has(path)) {
-      found[path] = obj[path];
+  for (const key of paths) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+      found[key] = obj[key];
     }
   }
   return found;
@@ -195,7 +147,7 @@ function pickWithRest(obj, paths, exclude) {
   const found = Object.create(null);
   const rest = Object.create(null);
   for (const key in obj) {
-    if (paths.some(path => path instanceof RegExp ? path.test(key) : path === key) && true) {
+    if (paths.some(path => path instanceof RegExp ? path.test(key) : path === key) && !exclude?.some(path => path === key)) {
       found[key] = obj[key];
     } else {
       rest[key] = obj[key];
@@ -208,11 +160,6 @@ function omit(obj, exclude) {
     ...obj
   };
   exclude.forEach(prop => delete clone[prop]);
-  return clone;
-}
-function only(obj, include) {
-  const clone = {};
-  include.forEach(prop => clone[prop] = obj[prop]);
   return clone;
 }
 const onRE = /^on[^a-z]/;
@@ -231,7 +178,7 @@ function isComposingIgnoreKey(e) {
 function filterInputAttrs(attrs) {
   const [events, props] = pickWithRest(attrs, [onRE]);
   const inputEvents = omit(events, bubblingEvents);
-  const [rootAttrs, inputAttrs] = pickWithRest(props, ['class', 'style', 'id', /^data-/]);
+  const [rootAttrs, inputAttrs] = pickWithRest(props, ['class', 'style', 'id', 'inert', /^data-/]);
   Object.assign(rootAttrs, events);
   Object.assign(inputAttrs, inputEvents);
   return [rootAttrs, inputAttrs];
@@ -246,7 +193,7 @@ function debounce(fn, delay) {
       args[_key] = arguments[_key];
     }
     clearTimeout(timeoutId);
-    timeoutId = setTimeout(() => fn(...args), unref$2(delay));
+    timeoutId = setTimeout(() => fn(...args), unref$1(delay));
   };
   wrap.clear = () => {
     clearTimeout(timeoutId);
@@ -346,7 +293,7 @@ function findChildrenWithProvide(key, vnode) {
   } else if (Array.isArray(vnode.children)) {
     return vnode.children.map(child => findChildrenWithProvide(key, child)).flat(1);
   } else if (vnode.component) {
-    if (Object.getOwnPropertySymbols(vnode.component.provides).includes(key)) {
+    if (Object.getOwnPropertyDescriptor(vnode.component.provides, key)) {
       return [vnode.component];
     } else if (vnode.component.subTree) {
       return findChildrenWithProvide(key, vnode.component.subTree).flat(1);
@@ -362,12 +309,19 @@ class CircularBuffer {
     _classPrivateFieldInitSpec(this, _pointer, 0);
     this.size = size;
   }
+  get isFull() {
+    return _classPrivateFieldGet(_arr, this).length === this.size;
+  }
   push(val) {
     _classPrivateFieldGet(_arr, this)[_classPrivateFieldGet(_pointer, this)] = val;
     _classPrivateFieldSet(_pointer, this, (_classPrivateFieldGet(_pointer, this) + 1) % this.size);
   }
   values() {
     return _classPrivateFieldGet(_arr, this).slice(_classPrivateFieldGet(_pointer, this)).concat(_classPrivateFieldGet(_arr, this).slice(0, _classPrivateFieldGet(_pointer, this)));
+  }
+  clear() {
+    _classPrivateFieldGet(_arr, this).length = 0;
+    _classPrivateFieldSet(_pointer, this, 0);
   }
 }
 function getEventCoordinates(e) {
@@ -392,15 +346,19 @@ function getEventCoordinates(e) {
 
 function destructComputed(getter) {
   const refs = reactive$4({});
-  const base = computed$8(getter);
   watchEffect$3(() => {
-    for (const key in base.value) {
-      refs[key] = base.value[key];
+    const base = getter();
+    for (const key in base) {
+      refs[key] = base[key];
     }
   }, {
     flush: 'sync'
   });
-  return toRefs$1(refs);
+  const obj = {};
+  for (const key in refs) {
+    obj[key] = toRef$6(() => refs[key]);
+  }
+  return obj;
 }
 
 /** Array.includes but value can be any type */
@@ -410,6 +368,9 @@ function includes(arr, val) {
 function eventName(propName) {
   return propName[2].toLowerCase() + propName.slice(3);
 }
+
+// TODO: this should be an array but vue's types don't accept arrays: vuejs/core#8025
+
 const EventProp = () => [Function, Array];
 function hasEvent(props, name) {
   name = 'on' + capitalize(name);
@@ -429,12 +390,28 @@ function callEvent(handler) {
 }
 function focusableChildren(el) {
   let filterByTabIndex = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : true;
-  const targets = ['button', '[href]', 'input:not([type="hidden"])', 'select', 'textarea', '[tabindex]'].map(s => `${s}${filterByTabIndex ? ':not([tabindex="-1"])' : ''}:not([disabled])`).join(', ');
-  return [...el.querySelectorAll(targets)];
+  const targets = ['button', '[href]', 'input:not([type="hidden"])', 'select', 'textarea', 'details:not(:has(> summary))', 'details > summary', '[tabindex]', '[contenteditable]:not([contenteditable="false"])', 'audio[controls]', 'video[controls]'].map(s => `${s}${filterByTabIndex ? ':not([tabindex="-1"])' : ''}:not([disabled], [inert])`).join(', ');
+  let elements;
+  try {
+    elements = [...el.querySelectorAll(targets)];
+  } catch (err) {
+    consoleError(String(err));
+    return [];
+  }
+  return elements.filter(x => !x.closest('[inert]')) // does not have inert parent
+  .filter(x => !!x.offsetParent || x.getClientRects().length > 0) // is rendered
+  .filter(x => !x.parentElement?.closest('details:not([open])') || x.tagName === 'SUMMARY' && x.parentElement?.tagName === 'DETAILS');
+}
+function getActiveElement() {
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active;
 }
 function getNextElement(elements, location, condition) {
   let _el;
-  let idx = elements.indexOf(document.activeElement);
+  let idx = elements.indexOf(getActiveElement());
   const inc = location === 'next' ? 1 : -1;
   do {
     idx += inc;
@@ -442,21 +419,22 @@ function getNextElement(elements, location, condition) {
   } while ((!_el || _el.offsetParent == null || !(condition?.(_el) ?? true)) && idx < elements.length && idx >= 0);
   return _el;
 }
-function focusChild(el, location) {
+function focusChild(el, location, options) {
   const focusable = focusableChildren(el);
-  if (!location) {
-    if (el === document.activeElement || !el.contains(document.activeElement)) {
-      focusable[0]?.focus();
+  if (location == null) {
+    const active = getActiveElement();
+    if (el === active || !el.contains(active)) {
+      focusable[0]?.focus(options);
     }
   } else if (location === 'first') {
-    focusable[0]?.focus();
+    focusable[0]?.focus(options);
   } else if (location === 'last') {
-    focusable.at(-1)?.focus();
+    focusable.at(-1)?.focus(options);
   } else if (typeof location === 'number') {
-    focusable[location]?.focus();
+    focusable[location]?.focus(options);
   } else {
     const _el = getNextElement(focusable, location);
-    if (_el) _el.focus();else focusChild(el, location === 'next' ? 'first' : 'last');
+    if (_el) _el.focus();else focusChild(el, location === 'next' ? 'first' : 'last', options);
   }
 }
 function isEmpty(val) {
@@ -481,6 +459,10 @@ function ensureValidVNode(vnodes) {
     return child.type !== Fragment || ensureValidVNode(child.children);
   }) ? vnodes : null;
 }
+function renderSlot(slot, props, fallback) {
+  // TODO: check if slot returns elements: #18308
+  return slot?.(props) ?? fallback?.(props);
+}
 function defer(timeout, cb) {
   if (!IN_BROWSER || timeout === 0) {
     cb();
@@ -500,7 +482,7 @@ function isClickInsideElement(event, targetDiv) {
   return mouseX >= divLeft && mouseX <= divRight && mouseY >= divTop && mouseY <= divBottom;
 }
 function templateRef() {
-  const el = shallowRef$4();
+  const el = shallowRef$5();
   const fn = target => {
     el.value = target;
   };
@@ -519,6 +501,61 @@ function checkPrintable(e) {
   const isPrintableChar = e.key.length === 1;
   const noModifier = !e.ctrlKey && !e.metaKey && !e.altKey;
   return isPrintableChar && noModifier;
+}
+function isPrimitive(value) {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint';
+}
+function escapeForRegex(sign) {
+  return '\\^$*+?.()|{}[]'.includes(sign) ? `\\${sign}` : sign;
+}
+function extractNumber(text, decimalDigitsLimit, decimalSeparator) {
+  const onlyValidCharacters = new RegExp(`[\\d\\-${escapeForRegex(decimalSeparator)}]`);
+  const cleanText = text.split('').filter(x => onlyValidCharacters.test(x)).filter((x, i, all) => i === 0 && /[-]/.test(x) ||
+  // sign allowed at the start
+  x === decimalSeparator && i === all.indexOf(x) ||
+  // decimal separator allowed only once
+  /\d/.test(x)).join('');
+  if (decimalDigitsLimit === 0) {
+    return cleanText.split(decimalSeparator)[0];
+  }
+  const decimalPart = new RegExp(`${escapeForRegex(decimalSeparator)}\\d`);
+  if (decimalDigitsLimit !== null && decimalPart.test(cleanText)) {
+    const parts = cleanText.split(decimalSeparator);
+    return [parts[0], parts[1].substring(0, decimalDigitsLimit)].join(decimalSeparator);
+  }
+  return cleanText;
+}
+function camelizeProps(props) {
+  const out = {};
+  for (const prop in props) {
+    out[camelize(prop)] = props[prop];
+  }
+  return out;
+}
+function onlyDefinedProps(props) {
+  const booleanAttributes = ['checked', 'disabled'];
+  return Object.fromEntries(Object.entries(props).filter(_ref => {
+    let [key, v] = _ref;
+    return booleanAttributes.includes(key) ? !!v : v !== undefined;
+  }));
+}
+function deepToRaw(value) {
+  const objectIterator = input => {
+    if (Array.isArray(input)) {
+      return input.map(item => objectIterator(item));
+    }
+    if (isRef(input) || isReactive(input) || isProxy(input)) {
+      return objectIterator(toRaw$1(input));
+    }
+    if (isPlainObject(input)) {
+      return Object.keys(input).reduce((acc, key) => {
+        acc[key] = objectIterator(input[key]);
+        return acc;
+      }, {});
+    }
+    return input;
+  };
+  return objectIterator(value);
 }
 
 /**
@@ -609,22 +646,6 @@ function APCAcontrast(text, background) {
   return outputContrast * 100;
 }
 
-/* eslint-disable no-console */
-
-// Utilities
-const {warn} = await importShared('vue');
-
-function consoleWarn(message) {
-  warn(`Vuetify: ${message}`);
-}
-function consoleError(message) {
-  warn(`Vuetify error: ${message}`);
-}
-function deprecate(original, replacement) {
-  replacement = Array.isArray(replacement) ? replacement.slice(0, -1).map(s => `'${s}'`).join(', ') + ` or '${replacement.at(-1)}'` : `'${replacement}'`;
-  warn(`[Vuetify UPGRADE] '${original}' is deprecated, use ${replacement} instead.`);
-}
-
 // Types
 
 const delta = 0.20689655172413793; // 6÷29
@@ -644,7 +665,7 @@ function toXYZ$1(lab) {
 
 // Utilities
 // For converting XYZ to sRGB
-const srgbForwardMatrix = [[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.204, 1.0570]];
+const srgbForwardMatrix = [[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]];
 
 // Forward gamma adjust
 const srgbForwardTransform = C => C <= 0.0031308 ? C * 12.92 : 1.055 * C ** (1 / 2.4) - 0.055;
@@ -757,8 +778,10 @@ function parseColor(color) {
       fn,
       values
     } = groups;
-    const realValues = values.split(/,\s*/).map(v => {
-      if (v.endsWith('%') && ['hsl', 'hsla', 'hsv', 'hsva'].includes(fn)) {
+    const realValues = values.split(/,\s*|\s*\/\s*|\s+/).map((v, i) => {
+      if (v.endsWith('%') ||
+      // unitless slv are %
+      i > 0 && i < 3 && ['hsl', 'hsla', 'hsv', 'hsva'].includes(fn)) {
         return parseFloat(v) / 100;
       } else {
         return parseFloat(v);
@@ -1045,7 +1068,7 @@ const {getCurrentInstance:_getCurrentInstance} = await importShared('vue');
 function getCurrentInstance(name, message) {
   const vm = _getCurrentInstance();
   if (!vm) {
-    throw new Error(`[Vuetify] ${name} ${'must be called from inside a setup function'}`);
+    throw new Error(`[Vuetify] ${name} ${message || 'must be called from inside a setup function'}`);
   }
   return vm;
 }
@@ -1054,20 +1077,6 @@ function getCurrentInstanceName() {
   const vm = getCurrentInstance(name).type;
   return toKebabCase(vm?.aliasName || vm?.name);
 }
-let _uid = 0;
-let _map = new WeakMap();
-function getUid() {
-  const vm = getCurrentInstance('getUid');
-  if (_map.has(vm)) return _map.get(vm);else {
-    const uid = _uid++;
-    _map.set(vm, uid);
-    return uid;
-  }
-}
-getUid.reset = () => {
-  _uid = 0;
-  _map = new WeakMap();
-};
 
 // Utilities
 function injectSelf(key) {
@@ -1083,7 +1092,7 @@ function injectSelf(key) {
 }
 
 // Utilities
-const {computed: computed$7,inject: inject$8,provide: provide$3,ref: ref$6,shallowRef: shallowRef$3,unref: unref$1,watchEffect: watchEffect$2} = await importShared('vue');
+const {computed: computed$7,inject: inject$8,provide: provide$3,ref: ref$6,shallowRef: shallowRef$4,unref,watchEffect: watchEffect$2} = await importShared('vue');
 const DefaultsSymbol = Symbol.for('vuetify:defaults');
 function createDefaults(options) {
   return ref$6(options);
@@ -1097,11 +1106,11 @@ function provideDefaults(defaults, options) {
   const injectedDefaults = injectDefaults();
   const providedDefaults = ref$6(defaults);
   const newDefaults = computed$7(() => {
-    const disabled = unref$1(options?.disabled);
+    const disabled = unref(options?.disabled);
     if (disabled) return injectedDefaults.value;
-    const scoped = unref$1(options?.scoped);
-    const reset = unref$1(options?.reset);
-    const root = unref$1(options?.root);
+    const scoped = unref(options?.scoped);
+    const reset = unref(options?.reset);
+    const root = unref(options?.root);
     if (providedDefaults.value == null && !(scoped || reset || root)) return injectedDefaults.value;
     let properties = mergeDeep(providedDefaults.value, {
       prev: injectedDefaults.value
@@ -1128,7 +1137,7 @@ function provideDefaults(defaults, options) {
   return newDefaults;
 }
 function propIsDefined(vnode, prop) {
-  return typeof vnode.props?.[prop] !== 'undefined' || typeof vnode.props?.[toKebabCase(prop)] !== 'undefined';
+  return vnode.props && (typeof vnode.props[prop] !== 'undefined' || typeof vnode.props[toKebabCase(prop)] !== 'undefined');
 }
 function internalUseDefaults() {
   let props = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
@@ -1145,13 +1154,16 @@ function internalUseDefaults() {
       const propValue = Reflect.get(target, prop);
       if (prop === 'class' || prop === 'style') {
         return [componentDefaults.value?.[prop], propValue].filter(v => v != null);
-      } else if (typeof prop === 'string' && !propIsDefined(vm.vnode, prop)) {
-        return componentDefaults.value?.[prop] !== undefined ? componentDefaults.value?.[prop] : defaults.value?.global?.[prop] !== undefined ? defaults.value?.global?.[prop] : propValue;
       }
+      if (propIsDefined(vm.vnode, prop)) return propValue;
+      const _componentDefault = componentDefaults.value?.[prop];
+      if (_componentDefault !== undefined) return _componentDefault;
+      const _globalDefault = defaults.value?.global?.[prop];
+      if (_globalDefault !== undefined) return _globalDefault;
       return propValue;
     }
   });
-  const _subcomponentDefaults = shallowRef$3();
+  const _subcomponentDefaults = shallowRef$4();
   watchEffect$2(() => {
     if (componentDefaults.value) {
       const subComponents = Object.entries(componentDefaults.value).filter(_ref => {
@@ -1241,7 +1253,292 @@ function defineFunctionalComponent(props, render) {
 
 // not a vue Component
 
-const {computed: computed$6,ref: ref$5,toRaw,watch: watch$4} = await importShared('vue');
+// Utilities
+await importShared('vue');
+const standardEasing = 'cubic-bezier(0.4, 0, 0.2, 1)';
+const deceleratedEasing = 'cubic-bezier(0.0, 0, 0.2, 1)'; // Entering
+const acceleratedEasing = 'cubic-bezier(0.4, 0, 1, 1)'; // Leaving
+
+const easingPatterns = {
+  linear: t => t,
+  easeInQuad: t => t ** 2,
+  easeOutQuad: t => t * (2 - t),
+  easeInOutQuad: t => t < 0.5 ? 2 * t ** 2 : -1 + (4 - 2 * t) * t,
+  easeInCubic: t => t ** 3,
+  easeOutCubic: t => --t ** 3 + 1,
+  easeInOutCubic: t => t < 0.5 ? 4 * t ** 3 : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1,
+  easeInQuart: t => t ** 4,
+  easeOutQuart: t => 1 - --t ** 4,
+  easeInOutQuart: t => t < 0.5 ? 8 * t ** 4 : 1 - 8 * --t ** 4,
+  easeInQuint: t => t ** 5,
+  easeOutQuint: t => 1 + --t ** 5,
+  easeInOutQuint: t => t < 0.5 ? 16 * t ** 5 : 1 + 16 * --t ** 5,
+  instant: t => 1
+};
+
+// Utilities
+const {computed: computed$6,inject: inject$7,toValue: toValue$1,createVNode:_createVNode,createElementVNode:_createElementVNode,mergeProps:_mergeProps,normalizeClass:_normalizeClass} = await importShared('vue');
+const IconValue = [String, Function, Object, Array];
+const IconSymbol = Symbol.for('vuetify:icons');
+const makeIconProps = propsFactory({
+  icon: {
+    type: IconValue
+  },
+  // Could not remove this and use makeTagProps, types complained because it is not required
+  tag: {
+    type: [String, Object, Function],
+    required: true
+  }
+}, 'icon');
+const VComponentIcon = genericComponent()({
+  name: 'VComponentIcon',
+  props: makeIconProps(),
+  setup(props, _ref) {
+    let {
+      slots
+    } = _ref;
+    return () => {
+      const Icon = props.icon;
+      return _createVNode(props.tag, null, {
+        default: () => [props.icon ? _createVNode(Icon, null, null) : slots.default?.()]
+      });
+    };
+  }
+});
+const VSvgIcon = defineComponent({
+  name: 'VSvgIcon',
+  inheritAttrs: false,
+  props: makeIconProps(),
+  setup(props, _ref2) {
+    let {
+      attrs
+    } = _ref2;
+    return () => {
+      return _createVNode(props.tag, _mergeProps(attrs, {
+        "style": null
+      }), {
+        default: () => [_createElementVNode("svg", {
+          "class": "v-icon__svg",
+          "xmlns": "http://www.w3.org/2000/svg",
+          "viewBox": "0 0 24 24",
+          "role": "img",
+          "aria-hidden": "true"
+        }, [Array.isArray(props.icon) ? props.icon.map(path => Array.isArray(path) ? _createElementVNode("path", {
+          "d": path[0],
+          "fill-opacity": path[1]
+        }, null) : _createElementVNode("path", {
+          "d": path
+        }, null)) : _createElementVNode("path", {
+          "d": props.icon
+        }, null)])]
+      });
+    };
+  }
+});
+const VLigatureIcon = defineComponent({
+  name: 'VLigatureIcon',
+  props: makeIconProps(),
+  setup(props) {
+    return () => {
+      return _createVNode(props.tag, null, {
+        default: () => [props.icon]
+      });
+    };
+  }
+});
+const VClassIcon = defineComponent({
+  name: 'VClassIcon',
+  props: makeIconProps(),
+  setup(props) {
+    return () => {
+      return _createVNode(props.tag, {
+        "class": _normalizeClass(props.icon)
+      }, null);
+    };
+  }
+});
+const useIcon = props => {
+  const icons = inject$7(IconSymbol);
+  if (!icons) throw new Error('Missing Vuetify Icons provide!');
+  const iconData = computed$6(() => {
+    const iconAlias = toValue$1(props);
+    if (!iconAlias) return {
+      component: VComponentIcon
+    };
+    let icon = iconAlias;
+    if (typeof icon === 'string') {
+      icon = icon.trim();
+      if (icon.startsWith('$')) {
+        icon = icons.aliases?.[icon.slice(1)];
+      }
+    }
+    if (!icon) consoleWarn(`Could not find aliased icon "${iconAlias}"`);
+    if (Array.isArray(icon)) {
+      return {
+        component: VSvgIcon,
+        icon
+      };
+    } else if (typeof icon !== 'string') {
+      return {
+        component: VComponentIcon,
+        icon
+      };
+    }
+    const iconSetName = Object.keys(icons.sets).find(setName => typeof icon === 'string' && icon.startsWith(`${setName}:`));
+    const iconName = iconSetName ? icon.slice(iconSetName.length + 1) : icon;
+    const iconSet = icons.sets[iconSetName ?? icons.defaultSet];
+    return {
+      component: iconSet.component,
+      icon: iconName
+    };
+  });
+  return {
+    iconData
+  };
+};
+
+const {h} = await importShared('vue');
+
+
+// Types
+
+const aliases = {
+  collapse: 'mdi-chevron-up',
+  complete: 'mdi-check',
+  cancel: 'mdi-close-circle',
+  close: 'mdi-close',
+  delete: 'mdi-close-circle',
+  // delete (e.g. v-chip close)
+  clear: 'mdi-close-circle',
+  success: 'mdi-check-circle',
+  info: 'mdi-information',
+  warning: 'mdi-alert-circle',
+  error: 'mdi-close-circle',
+  prev: 'mdi-chevron-left',
+  next: 'mdi-chevron-right',
+  checkboxOn: 'mdi-checkbox-marked',
+  checkboxOff: 'mdi-checkbox-blank-outline',
+  checkboxIndeterminate: 'mdi-minus-box',
+  delimiter: 'mdi-circle',
+  // for carousel
+  sortAsc: 'mdi-arrow-up',
+  sortDesc: 'mdi-arrow-down',
+  expand: 'mdi-chevron-down',
+  menu: 'mdi-menu',
+  subgroup: 'mdi-menu-down',
+  dropdown: 'mdi-menu-down',
+  radioOn: 'mdi-radiobox-marked',
+  radioOff: 'mdi-radiobox-blank',
+  edit: 'mdi-pencil',
+  ratingEmpty: 'mdi-star-outline',
+  ratingFull: 'mdi-star',
+  ratingHalf: 'mdi-star-half-full',
+  loading: 'mdi-cached',
+  first: 'mdi-page-first',
+  last: 'mdi-page-last',
+  unfold: 'mdi-unfold-more-horizontal',
+  file: 'mdi-paperclip',
+  plus: 'mdi-plus',
+  minus: 'mdi-minus',
+  calendar: 'mdi-calendar',
+  treeviewCollapse: 'mdi-menu-down',
+  treeviewExpand: 'mdi-menu-right',
+  tableGroupCollapse: 'mdi-chevron-down',
+  tableGroupExpand: 'mdi-chevron-right',
+  eyeDropper: 'mdi-eyedropper',
+  upload: 'mdi-cloud-upload',
+  color: 'mdi-palette',
+  command: 'mdi-apple-keyboard-command',
+  ctrl: 'mdi-apple-keyboard-control',
+  space: 'mdi-keyboard-space',
+  shift: 'mdi-apple-keyboard-shift',
+  alt: 'mdi-apple-keyboard-option',
+  enter: 'mdi-keyboard-return',
+  arrowup: 'mdi-arrow-up',
+  arrowdown: 'mdi-arrow-down',
+  arrowleft: 'mdi-arrow-left',
+  arrowright: 'mdi-arrow-right',
+  backspace: 'mdi-backspace',
+  play: 'mdi-play',
+  pause: 'mdi-pause',
+  fullscreen: 'mdi-fullscreen',
+  fullscreenExit: 'mdi-fullscreen-exit',
+  volumeHigh: 'mdi-volume-high',
+  volumeMedium: 'mdi-volume-medium',
+  volumeLow: 'mdi-volume-low',
+  volumeOff: 'mdi-volume-variant-off',
+  search: 'mdi-magnify'
+};
+const mdi = {
+  // Not using mergeProps here, functional components merge props by default (?)
+  component: props => h(VClassIcon, {
+    ...props,
+    class: 'mdi'
+  })
+};
+
+// Composables
+function genDefaults$3() {
+  return {
+    svg: {
+      component: VSvgIcon
+    },
+    class: {
+      component: VClassIcon
+    }
+  };
+}
+function createIcons(options) {
+  const sets = genDefaults$3();
+  const defaultSet = options?.defaultSet ?? 'mdi';
+  if (defaultSet === 'mdi' && !sets.mdi) {
+    sets.mdi = mdi;
+  }
+  return mergeDeep({
+    defaultSet,
+    sets,
+    aliases: {
+      ...aliases,
+      /* eslint-disable max-len */
+      vuetify: ['M8.2241 14.2009L12 21L22 3H14.4459L8.2241 14.2009Z', ['M7.26303 12.4733L7.00113 12L2 3H12.5261C12.5261 3 12.5261 3 12.5261 3L7.26303 12.4733Z', 0.6]],
+      'vuetify-outline': 'svg:M7.26 12.47 12.53 3H2L7.26 12.47ZM14.45 3 8.22 14.2 12 21 22 3H14.45ZM18.6 5 12 16.88 10.51 14.2 15.62 5ZM7.26 8.35 5.4 5H9.13L7.26 8.35Z',
+      'vuetify-play': ['m6.376 13.184-4.11-7.192C1.505 4.66 2.467 3 4.003 3h8.532l-.953 1.576-.006.01-.396.677c-.429.732-.214 1.507.194 2.015.404.503 1.092.878 1.869.806a3.72 3.72 0 0 1 1.005.022c.276.053.434.143.523.237.138.146.38.635-.25 2.09-.893 1.63-1.553 1.722-1.847 1.677-.213-.033-.468-.158-.756-.406a4.95 4.95 0 0 1-.8-.927c-.39-.564-1.04-.84-1.66-.846-.625-.006-1.316.27-1.693.921l-.478.826-.911 1.506Z', ['M9.093 11.552c.046-.079.144-.15.32-.148a.53.53 0 0 1 .43.207c.285.414.636.847 1.046 1.2.405.35.914.662 1.516.754 1.334.205 2.502-.698 3.48-2.495l.014-.028.013-.03c.687-1.574.774-2.852-.005-3.675-.37-.391-.861-.586-1.333-.676a5.243 5.243 0 0 0-1.447-.044c-.173.016-.393-.073-.54-.257-.145-.18-.127-.316-.082-.392l.393-.672L14.287 3h5.71c1.536 0 2.499 1.659 1.737 2.992l-7.997 13.996c-.768 1.344-2.706 1.344-3.473 0l-3.037-5.314 1.377-2.278.004-.006.004-.007.481-.831Z', 0.6]]
+      /* eslint-enable max-len */
+    }
+  }, options);
+}
+
+// Utilities
+const {effectScope: effectScope$1,onScopeDispose: onScopeDispose$3,watch: watch$6} = await importShared('vue');
+
+
+// Types
+
+function useToggleScope(source, fn) {
+  let scope;
+  function start() {
+    scope = effectScope$1();
+    scope.run(() => fn.length ? fn(() => {
+      scope?.stop();
+      start();
+    }) : fn());
+  }
+  watch$6(source, active => {
+    if (active && !scope) {
+      start();
+    } else if (!active) {
+      scope?.stop();
+      scope = undefined;
+    }
+  }, {
+    immediate: true
+  });
+  onScopeDispose$3(() => {
+    scope?.stop();
+  });
+}
+
+const {computed: computed$5,ref: ref$5,toRaw,watch: watch$5} = await importShared('vue');
 // Composables
 function useProxiedModel(props, prop, defaultValue) {
   let transformIn = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : v => v;
@@ -1250,19 +1547,19 @@ function useProxiedModel(props, prop, defaultValue) {
   const internal = ref$5(props[prop] !== undefined ? props[prop] : defaultValue);
   const kebabProp = toKebabCase(prop);
   const checkKebab = kebabProp !== prop;
-  const isControlled = checkKebab ? computed$6(() => {
+  const isControlled = checkKebab ? computed$5(() => {
     void props[prop];
     return !!((vm.vnode.props?.hasOwnProperty(prop) || vm.vnode.props?.hasOwnProperty(kebabProp)) && (vm.vnode.props?.hasOwnProperty(`onUpdate:${prop}`) || vm.vnode.props?.hasOwnProperty(`onUpdate:${kebabProp}`)));
-  }) : computed$6(() => {
+  }) : computed$5(() => {
     void props[prop];
     return !!(vm.vnode.props?.hasOwnProperty(prop) && vm.vnode.props?.hasOwnProperty(`onUpdate:${prop}`));
   });
   useToggleScope(() => !isControlled.value, () => {
-    watch$4(() => props[prop], val => {
+    watch$5(() => props[prop], val => {
       internal.value = val;
     });
   });
-  const model = computed$6({
+  const model = computed$5({
     get() {
       const externalValue = props[prop];
       return transformIn(isControlled.value ? externalValue : internal.value);
@@ -1304,7 +1601,10 @@ const en = {
       sortNone: 'Not sorted.',
       activateNone: 'Activate to remove sorting.',
       activateDescending: 'Activate to sort descending.',
-      activateAscending: 'Activate to sort ascending.'
+      activateAscending: 'Activate to sort ascending.',
+      selectRow: 'Select row',
+      selectAll: 'Select all',
+      selectGroup: 'Select group'
     },
     sortBy: 'Sort by'
   },
@@ -1330,6 +1630,17 @@ const en = {
     header: 'Enter date',
     input: {
       placeholder: 'Enter date'
+    },
+    ariaLabel: {
+      previousMonth: 'Previous month',
+      nextMonth: 'Next month',
+      selectYear: 'Select year',
+      previousYear: 'Previous year',
+      nextYear: 'Next year',
+      selectMonth: 'Select month',
+      selectDate: '{0}',
+      // Full date format
+      currentDate: 'Today, {0}'
     }
   },
   noDataText: 'No data available',
@@ -1354,10 +1665,19 @@ const en = {
     counter: '{0} files',
     counterSize: '{0} files ({1} in total)'
   },
+  fileUpload: {
+    title: 'Drag and drop files here',
+    divider: 'or',
+    browse: 'Browse Files'
+  },
   timePicker: {
     am: 'AM',
     pm: 'PM',
-    title: 'Select Time'
+    title: 'Select Time',
+    hour: 'Hour',
+    minute: 'Minute',
+    second: 'Second',
+    notAllowed: 'Value is not allowed'
   },
   pagination: {
     ariaLabel: {
@@ -1383,14 +1703,77 @@ const en = {
   infiniteScroll: {
     loadMore: 'Load more',
     empty: 'No more'
+  },
+  rules: {
+    required: 'This field is required',
+    email: 'Please enter a valid email',
+    number: 'This field can only contain numbers',
+    integer: 'This field can only contain integer values',
+    capital: 'This field can only contain uppercase letters',
+    maxLength: 'You must enter a maximum of {0} characters',
+    minLength: 'You must enter a minimum of {0} characters',
+    strictLength: 'The length of the entered field is invalid',
+    exclude: 'The {0} character is not allowed',
+    notEmpty: 'Please choose at least one value',
+    pattern: 'Invalid format'
+  },
+  command: {
+    search: 'Type a command or search...'
+  },
+  hotkey: {
+    then: 'then',
+    ctrl: 'Ctrl',
+    command: 'Command',
+    space: 'Space',
+    shift: 'Shift',
+    alt: 'Alt',
+    enter: 'Enter',
+    escape: 'Escape',
+    upArrow: 'Up Arrow',
+    downArrow: 'Down Arrow',
+    leftArrow: 'Left Arrow',
+    rightArrow: 'Right Arrow',
+    backspace: 'Backspace',
+    option: 'Option',
+    plus: 'plus',
+    shortcut: 'Keyboard shortcut: {0}',
+    or: 'or'
+  },
+  video: {
+    play: 'Play',
+    pause: 'Pause',
+    seek: 'Seek',
+    volume: 'Volume',
+    showVolume: 'Show volume control',
+    mute: 'Mute',
+    unmute: 'Unmute',
+    enterFullscreen: 'Full screen',
+    exitFullscreen: 'Exit full screen'
+  },
+  colorPicker: {
+    ariaLabel: {
+      eyedropper: 'Select color with eyedropper',
+      hueSlider: 'Hue',
+      alphaSlider: 'Alpha',
+      redInput: 'Red value',
+      greenInput: 'Green value',
+      blueInput: 'Blue value',
+      alphaInput: 'Alpha value',
+      hueInput: 'Hue value',
+      saturationInput: 'Saturation value',
+      lightnessInput: 'Lightness value',
+      hexInput: 'HEX value',
+      hexaInput: 'HEX with alpha value',
+      changeFormat: 'Change color format'
+    }
   }
 };
 
-const {ref: ref$4,shallowRef: shallowRef$2,watch: watch$3} = await importShared('vue');
+const {ref: ref$4,shallowRef: shallowRef$3,toRef: toRef$5,watch: watch$4} = await importShared('vue');
 const LANG_PREFIX = '$vuetify.';
 const replace = (str, params) => {
   return str.replace(/\{(\d+)\}/g, (match, index) => {
-    return String(params[+index]);
+    return String(params[Number(index)]);
   });
 };
 const createTranslateFunction = (current, fallback, messages) => {
@@ -1426,12 +1809,16 @@ function createNumberFunction(current, fallback) {
     return numberFormat.format(value);
   };
 }
+function inferDecimalSeparator(current, fallback) {
+  const format = createNumberFunction(current, fallback);
+  return format(0.1).includes(',') ? ',' : '.';
+}
 function useProvided(props, prop, provided) {
   const internal = useProxiedModel(props, prop, props[prop] ?? provided.value);
 
   // TODO: Remove when defaultValue works
   internal.value = props[prop] ?? provided.value;
-  watch$3(provided, v => {
+  watch$4(provided, v => {
     if (props[prop] == null) {
       internal.value = provided.value;
     }
@@ -1448,6 +1835,7 @@ function createProvideFunction(state) {
       current,
       fallback,
       messages,
+      decimalSeparator: toRef$5(() => inferDecimalSeparator(current, fallback)),
       t: createTranslateFunction(current, fallback, messages),
       n: createNumberFunction(current, fallback),
       provide: createProvideFunction({
@@ -1459,8 +1847,8 @@ function createProvideFunction(state) {
   };
 }
 function createVuetifyAdapter(options) {
-  const current = shallowRef$2(options?.locale ?? 'en');
-  const fallback = shallowRef$2(options?.fallback ?? 'en');
+  const current = shallowRef$3(options?.locale ?? 'en');
+  const fallback = shallowRef$3(options?.fallback ?? 'en');
   const messages = ref$4({
     en,
     ...options?.messages
@@ -1470,6 +1858,7 @@ function createVuetifyAdapter(options) {
     current,
     fallback,
     messages,
+    decimalSeparator: toRef$5(() => options?.decimalSeparator ?? inferDecimalSeparator(current, fallback)),
     t: createTranslateFunction(current, fallback, messages),
     n: createNumberFunction(current, fallback),
     provide: createProvideFunction({
@@ -1481,7 +1870,7 @@ function createVuetifyAdapter(options) {
 }
 
 // Utilities
-const {computed: computed$5,inject: inject$7,provide: provide$2,ref: ref$3} = await importShared('vue');
+const {computed: computed$4,inject: inject$6,provide: provide$2,ref: ref$3,toRef: toRef$4} = await importShared('vue');
 const LocaleSymbol = Symbol.for('vuetify:locale');
 function isLocaleInstance(obj) {
   return obj.name != null;
@@ -1495,12 +1884,12 @@ function createLocale(options) {
   };
 }
 function useLocale() {
-  const locale = inject$7(LocaleSymbol);
+  const locale = inject$6(LocaleSymbol);
   if (!locale) throw new Error('[Vuetify] Could not find injected locale instance');
   return locale;
 }
 function provideLocale(props) {
-  const locale = inject$7(LocaleSymbol);
+  const locale = inject$6(LocaleSymbol);
   if (!locale) throw new Error('[Vuetify] Could not find injected locale instance');
   const i18n = locale.provide(props);
   const rtl = provideRtl(i18n, locale.rtl, props);
@@ -1511,7 +1900,7 @@ function provideLocale(props) {
   provide$2(LocaleSymbol, data);
   return data;
 }
-function genDefaults$3() {
+function genDefaults$2() {
   return {
     af: false,
     ar: true,
@@ -1558,24 +1947,24 @@ function genDefaults$3() {
   };
 }
 function createRtl(i18n, options) {
-  const rtl = ref$3(options?.rtl ?? genDefaults$3());
-  const isRtl = computed$5(() => rtl.value[i18n.current.value] ?? false);
+  const rtl = ref$3(options?.rtl ?? genDefaults$2());
+  const isRtl = computed$4(() => rtl.value[i18n.current.value] ?? false);
   return {
     isRtl,
     rtl,
-    rtlClasses: computed$5(() => `v-locale--is-${isRtl.value ? 'rtl' : 'ltr'}`)
+    rtlClasses: toRef$4(() => `v-locale--is-${isRtl.value ? 'rtl' : 'ltr'}`)
   };
 }
 function provideRtl(locale, rtl, props) {
-  const isRtl = computed$5(() => props.rtl ?? rtl.value[locale.current.value] ?? false);
+  const isRtl = computed$4(() => props.rtl ?? rtl.value[locale.current.value] ?? false);
   return {
     isRtl,
     rtl,
-    rtlClasses: computed$5(() => `v-locale--is-${isRtl.value ? 'rtl' : 'ltr'}`)
+    rtlClasses: toRef$4(() => `v-locale--is-${isRtl.value ? 'rtl' : 'ltr'}`)
   };
 }
 function useRtl() {
-  const locale = inject$7(LocaleSymbol);
+  const locale = inject$6(LocaleSymbol);
   if (!locale) throw new Error('[Vuetify] Could not find injected rtl instance');
   return {
     isRtl: locale.isRtl,
@@ -1584,165 +1973,81 @@ function useRtl() {
 }
 
 // Utilities
-const firstDay = {
-  '001': 1,
-  AD: 1,
-  AE: 6,
-  AF: 6,
-  AG: 0,
-  AI: 1,
-  AL: 1,
-  AM: 1,
-  AN: 1,
-  AR: 1,
-  AS: 0,
-  AT: 1,
-  AU: 1,
-  AX: 1,
-  AZ: 1,
-  BA: 1,
-  BD: 0,
-  BE: 1,
-  BG: 1,
-  BH: 6,
-  BM: 1,
-  BN: 1,
-  BR: 0,
-  BS: 0,
-  BT: 0,
-  BW: 0,
-  BY: 1,
-  BZ: 0,
-  CA: 0,
-  CH: 1,
-  CL: 1,
-  CM: 1,
-  CN: 1,
-  CO: 0,
-  CR: 1,
-  CY: 1,
-  CZ: 1,
-  DE: 1,
-  DJ: 6,
-  DK: 1,
-  DM: 0,
-  DO: 0,
-  DZ: 6,
-  EC: 1,
-  EE: 1,
-  EG: 6,
-  ES: 1,
-  ET: 0,
-  FI: 1,
-  FJ: 1,
-  FO: 1,
-  FR: 1,
-  GB: 1,
-  'GB-alt-variant': 0,
-  GE: 1,
-  GF: 1,
-  GP: 1,
-  GR: 1,
-  GT: 0,
-  GU: 0,
-  HK: 0,
-  HN: 0,
-  HR: 1,
-  HU: 1,
-  ID: 0,
-  IE: 1,
-  IL: 0,
-  IN: 0,
-  IQ: 6,
-  IR: 6,
-  IS: 1,
-  IT: 1,
-  JM: 0,
-  JO: 6,
-  JP: 0,
-  KE: 0,
-  KG: 1,
-  KH: 0,
-  KR: 0,
-  KW: 6,
-  KZ: 1,
-  LA: 0,
-  LB: 1,
-  LI: 1,
-  LK: 1,
-  LT: 1,
-  LU: 1,
-  LV: 1,
-  LY: 6,
-  MC: 1,
-  MD: 1,
-  ME: 1,
-  MH: 0,
-  MK: 1,
-  MM: 0,
-  MN: 1,
-  MO: 0,
-  MQ: 1,
-  MT: 0,
-  MV: 5,
-  MX: 0,
-  MY: 1,
-  MZ: 0,
-  NI: 0,
-  NL: 1,
-  NO: 1,
-  NP: 0,
-  NZ: 1,
-  OM: 6,
-  PA: 0,
-  PE: 0,
-  PH: 0,
-  PK: 0,
-  PL: 1,
-  PR: 0,
-  PT: 0,
-  PY: 0,
-  QA: 6,
-  RE: 1,
-  RO: 1,
-  RS: 1,
-  RU: 1,
-  SA: 0,
-  SD: 6,
-  SE: 1,
-  SG: 0,
-  SI: 1,
-  SK: 1,
-  SM: 1,
-  SV: 0,
-  SY: 6,
-  TH: 0,
-  TJ: 1,
-  TM: 1,
-  TR: 1,
-  TT: 0,
-  TW: 0,
-  UA: 1,
-  UM: 0,
-  US: 0,
-  UY: 1,
-  UZ: 1,
-  VA: 1,
-  VE: 0,
-  VI: 0,
-  VN: 1,
-  WS: 0,
-  XK: 1,
-  YE: 0,
-  ZA: 0,
-  ZW: 0
-};
+function weekInfo(locale) {
+  // https://simplelocalize.io/data/locales/
+  // then `new Intl.Locale(...).getWeekInfo()`
+  const code = locale.slice(-2).toUpperCase();
+  switch (true) {
+    case locale === 'GB-alt-variant':
+      {
+        return {
+          firstDay: 0,
+          firstWeekSize: 4
+        };
+      }
+    case locale === '001':
+      {
+        return {
+          firstDay: 1,
+          firstWeekSize: 1
+        };
+      }
+    case `AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN JM JP KE
+    KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PY SA SG SV TH TT TW UM US
+    VE VI WS YE ZA ZW`.includes(code):
+      {
+        return {
+          firstDay: 0,
+          firstWeekSize: 1
+        };
+      }
+    case `AI AL AM AR AU AZ BA BM BN BY CL CM CN CR CY EC GE HR KG KZ LB LK LV
+    MD ME MK MN MY NZ RO RS SI TJ TM TR UA UY UZ VN XK`.includes(code):
+      {
+        return {
+          firstDay: 1,
+          firstWeekSize: 1
+        };
+      }
+    case `AD AN AT AX BE BG CH CZ DE DK EE ES FI FJ FO FR GB GF GP GR HU IE IS
+    IT LI LT LU MC MQ NL NO PL RE RU SE SK SM VA`.includes(code):
+      {
+        return {
+          firstDay: 1,
+          firstWeekSize: 4
+        };
+      }
+    case `AE AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY`.includes(code):
+      {
+        return {
+          firstDay: 6,
+          firstWeekSize: 1
+        };
+      }
+    case code === 'MV':
+      {
+        return {
+          firstDay: 5,
+          firstWeekSize: 1
+        };
+      }
+    case code === 'PT':
+      {
+        return {
+          firstDay: 0,
+          firstWeekSize: 4
+        };
+      }
+    default:
+      return null;
+  }
+}
 function getWeekArray(date, locale, firstDayOfWeek) {
   const weeks = [];
   let currentWeek = [];
   const firstDayOfMonth = startOfMonth(date);
   const lastDayOfMonth = endOfMonth(date);
-  const first = firstDayOfWeek ?? firstDay[locale.slice(-2).toUpperCase()] ?? 0;
+  const first = firstDayOfWeek ?? weekInfo(locale)?.firstDay ?? 0;
   const firstDayWeekIndex = (firstDayOfMonth.getDay() - first + 7) % 7;
   const lastDayWeekIndex = (lastDayOfMonth.getDay() - first + 7) % 7;
   for (let i = 0; i < firstDayWeekIndex; i++) {
@@ -1773,7 +2078,13 @@ function getWeekArray(date, locale, firstDayOfWeek) {
   return weeks;
 }
 function startOfWeek(date, locale, firstDayOfWeek) {
-  const day = firstDayOfWeek ?? firstDay[locale.slice(-2).toUpperCase()] ?? 0;
+  let day = (firstDayOfWeek ?? weekInfo(locale)?.firstDay ?? 0) % 7;
+
+  // prevent infinite loop
+  if (![0, 1, 2, 3, 4, 5, 6].includes(day)) {
+    consoleWarn('Invalid firstDayOfWeek, expected discrete number in range [0-6]');
+    day = 0;
+  }
   const d = new Date(date);
   while (d.getDay() !== day) {
     d.setDate(d.getDate() - 1);
@@ -1782,7 +2093,7 @@ function startOfWeek(date, locale, firstDayOfWeek) {
 }
 function endOfWeek(date, locale) {
   const d = new Date(date);
-  const lastDay = ((firstDay[locale.slice(-2).toUpperCase()] ?? 0) + 6) % 7;
+  const lastDay = ((weekInfo(locale)?.firstDay ?? 0) + 6) % 7;
   while (d.getDay() !== lastDay) {
     d.setDate(d.getDate() + 1);
   }
@@ -1816,13 +2127,13 @@ function date(value) {
   return null;
 }
 const sundayJanuarySecond2000 = new Date(2000, 0, 2);
-function getWeekdays(locale, firstDayOfWeek) {
-  const daysFromSunday = firstDayOfWeek ?? firstDay[locale.slice(-2).toUpperCase()] ?? 0;
+function getWeekdays(locale, firstDayOfWeek, weekdayFormat) {
+  const daysFromSunday = firstDayOfWeek ?? weekInfo(locale)?.firstDay ?? 0;
   return createRange(7).map(i => {
     const weekday = new Date(sundayJanuarySecond2000);
     weekday.setDate(sundayJanuarySecond2000.getDate() + daysFromSunday + i);
     return new Intl.DateTimeFormat(locale, {
-      weekday: 'narrow'
+      weekday: weekdayFormat ?? 'narrow'
     }).format(weekday);
   });
 }
@@ -1837,7 +2148,7 @@ function format(value, formatString, locale, formats) {
     case 'fullDate':
       options = {
         year: 'numeric',
-        month: 'long',
+        month: 'short',
         day: 'numeric'
       };
       break;
@@ -1932,16 +2243,13 @@ function format(value, formatString, locale, formats) {
     case 'fullTime':
       options = {
         hour: 'numeric',
-        minute: 'numeric',
-        second: 'numeric',
-        hour12: true
+        minute: 'numeric'
       };
       break;
     case 'fullTime12h':
       options = {
         hour: 'numeric',
         minute: 'numeric',
-        second: 'numeric',
         hour12: true
       };
       break;
@@ -1949,40 +2257,35 @@ function format(value, formatString, locale, formats) {
       options = {
         hour: 'numeric',
         minute: 'numeric',
-        second: 'numeric',
         hour12: false
       };
       break;
     case 'fullDateTime':
       options = {
         year: 'numeric',
-        month: 'long',
+        month: 'short',
         day: 'numeric',
         hour: 'numeric',
-        minute: 'numeric',
-        second: 'numeric',
-        hour12: true
+        minute: 'numeric'
       };
       break;
     case 'fullDateTime12h':
       options = {
         year: 'numeric',
-        month: 'long',
+        month: 'short',
         day: 'numeric',
         hour: 'numeric',
         minute: 'numeric',
-        second: 'numeric',
         hour12: true
       };
       break;
     case 'fullDateTime24h':
       options = {
         year: 'numeric',
-        month: 'long',
+        month: 'short',
         day: 'numeric',
         hour: 'numeric',
         minute: 'numeric',
-        second: 'numeric',
         hour12: false
       };
       break;
@@ -1999,11 +2302,9 @@ function format(value, formatString, locale, formats) {
         month: '2-digit',
         day: '2-digit',
         hour: 'numeric',
-        minute: 'numeric',
-        second: 'numeric',
-        hour12: false
+        minute: 'numeric'
       };
-      break;
+      return new Intl.DateTimeFormat(locale, options).format(newDate).replace(/, /g, ' ');
     case 'keyboardDateTime12h':
       options = {
         year: 'numeric',
@@ -2011,10 +2312,9 @@ function format(value, formatString, locale, formats) {
         day: '2-digit',
         hour: 'numeric',
         minute: 'numeric',
-        second: 'numeric',
         hour12: true
       };
-      break;
+      return new Intl.DateTimeFormat(locale, options).format(newDate).replace(/, /g, ' ');
     case 'keyboardDateTime24h':
       options = {
         year: 'numeric',
@@ -2022,10 +2322,9 @@ function format(value, formatString, locale, formats) {
         day: '2-digit',
         hour: 'numeric',
         minute: 'numeric',
-        second: 'numeric',
         hour12: false
       };
-      break;
+      return new Intl.DateTimeFormat(locale, options).format(newDate).replace(/, /g, ' ');
     default:
       options = customFormat ?? {
         timeZone: 'UTC',
@@ -2076,6 +2375,44 @@ function getYear(date) {
 }
 function getMonth(date) {
   return date.getMonth();
+}
+function getWeek(date, locale, firstDayOfWeek, firstDayOfYear) {
+  const weekInfoFromLocale = weekInfo(locale);
+  const weekStart = firstDayOfWeek ?? weekInfoFromLocale?.firstDay ?? 0;
+  const minWeekSize = weekInfoFromLocale?.firstWeekSize ?? 1;
+  return firstDayOfYear !== undefined ? calculateWeekWithFirstDayOfYear(date, locale, weekStart, firstDayOfYear) : calculateWeekWithMinWeekSize(date, locale, weekStart, minWeekSize);
+}
+function calculateWeekWithFirstDayOfYear(date, locale, weekStart, firstDayOfYear) {
+  const firstDayOfYearOffset = (7 + firstDayOfYear - weekStart) % 7;
+  const currentWeekStart = startOfWeek(date, locale, weekStart);
+  const currentWeekEnd = addDays(currentWeekStart, 6);
+  function yearStartWeekdayOffset(year) {
+    return (7 + new Date(year, 0, 1).getDay() - weekStart) % 7;
+  }
+  let year = getYear(currentWeekStart);
+  if (year < getYear(currentWeekEnd) && yearStartWeekdayOffset(year + 1) <= firstDayOfYearOffset) {
+    year++;
+  }
+  const yearStart = new Date(year, 0, 1);
+  const offset = yearStartWeekdayOffset(year);
+  const d1w1 = offset <= firstDayOfYearOffset ? addDays(yearStart, -offset) : addDays(yearStart, 7 - offset);
+  return 1 + getDiff(endOfDay(currentWeekStart), startOfDay(d1w1), 'weeks');
+}
+function calculateWeekWithMinWeekSize(date, locale, weekStart, minWeekSize) {
+  const currentWeekStart = startOfWeek(date, locale, weekStart);
+  const currentWeekEnd = addDays(startOfWeek(date, locale, weekStart), 6);
+  function firstWeekSize(year) {
+    const yearStart = new Date(year, 0, 1);
+    return 7 - getDiff(yearStart, startOfWeek(yearStart, locale, weekStart), 'days');
+  }
+  let year = getYear(currentWeekStart);
+  if (year < getYear(currentWeekEnd) && firstWeekSize(year + 1) >= minWeekSize) {
+    year++;
+  }
+  const yearStart = new Date(year, 0, 1);
+  const size = firstWeekSize(year);
+  const d1w1 = size >= minWeekSize ? addDays(yearStart, size - 7) : addDays(yearStart, size);
+  return 1 + getDiff(endOfDay(currentWeekStart), startOfDay(d1w1), 'weeks');
 }
 function getDate(date) {
   return date.getDate();
@@ -2216,10 +2553,12 @@ class VuetifyDateAdapter {
     return addMonths(date, amount);
   }
   getWeekArray(date, firstDayOfWeek) {
-    return getWeekArray(date, this.locale, firstDayOfWeek ? Number(firstDayOfWeek) : undefined);
+    const firstDay = firstDayOfWeek !== undefined ? Number(firstDayOfWeek) : undefined;
+    return getWeekArray(date, this.locale, firstDay);
   }
   startOfWeek(date, firstDayOfWeek) {
-    return startOfWeek(date, this.locale, firstDayOfWeek ? Number(firstDayOfWeek) : undefined);
+    const firstDay = firstDayOfWeek !== undefined ? Number(firstDayOfWeek) : undefined;
+    return startOfWeek(date, this.locale, firstDay);
   }
   endOfWeek(date) {
     return endOfWeek(date, this.locale);
@@ -2278,14 +2617,20 @@ class VuetifyDateAdapter {
   getDiff(date, comparing, unit) {
     return getDiff(date, comparing, unit);
   }
-  getWeekdays(firstDayOfWeek) {
-    return getWeekdays(this.locale, firstDayOfWeek ? Number(firstDayOfWeek) : undefined);
+  getWeekdays(firstDayOfWeek, weekdayFormat) {
+    const firstDay = firstDayOfWeek !== undefined ? Number(firstDayOfWeek) : undefined;
+    return getWeekdays(this.locale, firstDay, weekdayFormat);
   }
   getYear(date) {
     return getYear(date);
   }
   getMonth(date) {
     return getMonth(date);
+  }
+  getWeek(date, firstDayOfWeek, firstDayOfYear) {
+    const firstDay = firstDayOfWeek !== undefined ? Number(firstDayOfWeek) : undefined;
+    const firstWeekStart = firstDayOfYear !== undefined ? Number(firstDayOfYear) : undefined;
+    return getWeek(date, this.locale, firstDay, firstWeekStart);
   }
   getDate(date) {
     return getDate(date);
@@ -2316,7 +2661,7 @@ class VuetifyDateAdapter {
   }
 }
 
-const {inject: inject$6,reactive: reactive$3,watch: watch$2} = await importShared('vue');
+const {inject: inject$5,reactive: reactive$3,watch: watch$3} = await importShared('vue');
 const DateOptionsSymbol = Symbol.for('vuetify:date-options');
 const DateAdapterSymbol = Symbol.for('vuetify:date-adapter');
 function createDate(options, locale) {
@@ -2371,6 +2716,23 @@ function createDate(options, locale) {
     instance: createInstance(_options, locale)
   };
 }
+function createDateRange(adapter, start, stop) {
+  const diff = daysDiff(adapter, start, stop);
+  const datesInRange = [start];
+  for (let i = 1; i < diff; i++) {
+    const nextDate = adapter.addDays(start, i);
+    datesInRange.push(nextDate);
+  }
+  if (stop) {
+    datesInRange.push(adapter.endOfDay(stop));
+  }
+  return datesInRange;
+}
+function daysDiff(adapter, start, stop) {
+  const iso = [`${adapter.toISO(stop ?? start).split('T')[0]}T00:00:00Z`, `${adapter.toISO(start).split('T')[0]}T00:00:00Z`];
+  return typeof adapter.date() === 'string' ? adapter.getDiff(iso[0], iso[1], 'days') // for StringDateAdapter
+  : adapter.getDiff(adapter.date(iso[0]), adapter.date(iso[1]), 'days');
+}
 function createInstance(options, locale) {
   const instance = reactive$3(typeof options.adapter === 'function'
   // eslint-disable-next-line new-cap
@@ -2378,40 +2740,20 @@ function createInstance(options, locale) {
     locale: options.locale[locale.current.value] ?? locale.current.value,
     formats: options.formats
   }) : options.adapter);
-  watch$2(locale.current, value => {
+  watch$3(locale.current, value => {
     instance.locale = options.locale[value] ?? value ?? instance.locale;
   });
   return instance;
 }
 function useDate() {
-  const options = inject$6(DateOptionsSymbol);
+  const options = inject$5(DateOptionsSymbol);
   if (!options) throw new Error('[Vuetify] Could not find injected date options');
   const locale = useLocale();
   return createInstance(options, locale);
 }
 
-// https://stackoverflow.com/questions/274861/how-do-i-calculate-the-week-number-given-a-date/275024#275024
-function getWeek(adapter, value) {
-  const date = adapter.toJsDate(value);
-  let year = date.getFullYear();
-  let d1w1 = new Date(year, 0, 1);
-  if (date < d1w1) {
-    year = year - 1;
-    d1w1 = new Date(year, 0, 1);
-  } else {
-    const tv = new Date(year + 1, 0, 1);
-    if (date >= tv) {
-      year = year + 1;
-      d1w1 = tv;
-    }
-  }
-  const diffTime = Math.abs(date.getTime() - d1w1.getTime());
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return Math.floor(diffDays / 7) + 1;
-}
-
 // Utilities
-const {computed: computed$4,inject: inject$5,reactive: reactive$2,shallowRef: shallowRef$1,toRefs,watchEffect: watchEffect$1} = await importShared('vue');
+const {computed: computed$3,inject: inject$4,onScopeDispose: onScopeDispose$2,reactive: reactive$2,shallowRef: shallowRef$2,toRef: toRef$3,toRefs,watchEffect: watchEffect$1} = await importShared('vue');
 const breakpoints = ['sm', 'md', 'lg', 'xl', 'xxl']; // no xs
 
 const DisplaySymbol = Symbol.for('vuetify:display');
@@ -2473,10 +2815,10 @@ function createDisplay(options, ssr) {
     thresholds,
     mobileBreakpoint
   } = parseDisplayOptions(options);
-  const height = shallowRef$1(getClientHeight(ssr));
-  const platform = shallowRef$1(getPlatform(ssr));
+  const height = shallowRef$2(getClientHeight(ssr));
+  const platform = shallowRef$2(getPlatform(ssr));
   const state = reactive$2({});
-  const width = shallowRef$1(getClientWidth(ssr));
+  const width = shallowRef$2(getClientWidth(ssr));
   function updateSize() {
     height.value = getClientHeight();
     width.value = getClientWidth();
@@ -2523,6 +2865,9 @@ function createDisplay(options, ssr) {
     window.addEventListener('resize', updateSize, {
       passive: true
     });
+    onScopeDispose$2(() => {
+      window.removeEventListener('resize', updateSize);
+    }, true);
   }
   return {
     ...toRefs(state),
@@ -2538,17 +2883,26 @@ const makeDisplayProps = propsFactory({
   mobileBreakpoint: [Number, String]
 }, 'display');
 function useDisplay() {
-  let props = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  let props = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {
+    mobile: null
+  };
   let name = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : getCurrentInstanceName();
-  const display = inject$5(DisplaySymbol);
+  const display = inject$4(DisplaySymbol);
   if (!display) throw new Error('Could not find Vuetify display injection');
-  const mobile = computed$4(() => {
-    if (props.mobile != null) return props.mobile;
-    if (!props.mobileBreakpoint) return display.mobile.value;
-    const breakpointValue = typeof props.mobileBreakpoint === 'number' ? props.mobileBreakpoint : display.thresholds.value[props.mobileBreakpoint];
-    return display.width.value < breakpointValue;
+  const mobile = computed$3(() => {
+    if (props.mobile) {
+      return true;
+    } else if (typeof props.mobileBreakpoint === 'number') {
+      return display.width.value < props.mobileBreakpoint;
+    } else if (props.mobileBreakpoint) {
+      return display.width.value < display.thresholds.value[props.mobileBreakpoint];
+    } else if (props.mobile === null) {
+      return display.mobile.value;
+    } else {
+      return false;
+    }
   });
-  const displayClasses = computed$4(() => {
+  const displayClasses = toRef$3(() => {
     if (!name) return {};
     return {
       [`${name}--mobile`]: mobile.value
@@ -2562,30 +2916,16 @@ function useDisplay() {
 }
 
 // Utilities
-const {computed: computed$3,inject: inject$4} = await importShared('vue');
+const {inject: inject$3,toRef: toRef$2} = await importShared('vue');
 const GoToSymbol = Symbol.for('vuetify:goto');
-function genDefaults$2() {
+function genDefaults$1() {
   return {
     container: undefined,
     duration: 300,
     layout: false,
     offset: 0,
     easing: 'easeInOutCubic',
-    patterns: {
-      linear: t => t,
-      easeInQuad: t => t ** 2,
-      easeOutQuad: t => t * (2 - t),
-      easeInOutQuad: t => t < 0.5 ? 2 * t ** 2 : -1 + (4 - 2 * t) * t,
-      easeInCubic: t => t ** 3,
-      easeOutCubic: t => --t ** 3 + 1,
-      easeInOutCubic: t => t < 0.5 ? 4 * t ** 3 : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1,
-      easeInQuart: t => t ** 4,
-      easeOutQuart: t => 1 - --t ** 4,
-      easeInOutQuart: t => t < 0.5 ? 8 * t ** 4 : 1 - 8 * --t ** 4,
-      easeInQuint: t => t ** 5,
-      easeOutQuint: t => 1 + --t ** 5,
-      easeInOutQuint: t => t < 0.5 ? 16 * t ** 5 : 1 + 16 * --t ** 5
-    }
+    patterns: easingPatterns
   };
 }
 function getContainer(el) {
@@ -2607,16 +2947,16 @@ function getOffset(target, horizontal, rtl) {
 function createGoTo(options, locale) {
   return {
     rtl: locale.isRtl,
-    options: mergeDeep(genDefaults$2(), options)
+    options: mergeDeep(genDefaults$1(), options)
   };
 }
 async function scrollTo(_target, _options, horizontal, goTo) {
   const property = horizontal ? 'scrollLeft' : 'scrollTop';
-  const options = mergeDeep(goTo?.options ?? genDefaults$2(), _options);
+  const options = mergeDeep(goTo?.options ?? genDefaults$1(), _options);
   const rtl = goTo?.rtl.value;
   const target = (typeof _target === 'number' ? _target : getTarget(_target)) ?? 0;
   const container = options.container === 'parent' && target instanceof HTMLElement ? target.parentElement : getContainer(options.container);
-  const ease = typeof options.easing === 'function' ? options.easing : options.patterns[options.easing];
+  const ease = PREFERS_REDUCED_MOTION() ? options.patterns.instant : typeof options.easing === 'function' ? options.easing : options.patterns[options.easing];
   if (!ease) throw new TypeError(`Easing function "${options.easing}" not found.`);
   let targetLocation;
   if (typeof target === 'number') {
@@ -2653,7 +2993,7 @@ async function scrollTo(_target, _options, horizontal, goTo) {
 }
 function useGoTo() {
   let _options = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-  const goToInstance = inject$4(GoToSymbol);
+  const goToInstance = inject$3(GoToSymbol);
   const {
     isRtl
   } = useRtl();
@@ -2661,7 +3001,7 @@ function useGoTo() {
   const goTo = {
     ...goToInstance,
     // can be set via VLocaleProvider
-    rtl: computed$3(() => goToInstance.rtl.value || isRtl.value)
+    rtl: toRef$2(() => goToInstance.rtl.value || isRtl.value)
   };
   async function go(target, options) {
     return scrollTo(target, mergeDeep(_options, options), false, goTo);
@@ -2696,219 +3036,11 @@ function clampTarget(container, value, rtl, horizontal) {
     min = 0;
     max = scrollHeight + -containerHeight;
   }
-  return Math.max(Math.min(value, max), min);
+  return clamp(value, min, max);
 }
-
-const {h} = await importShared('vue');
-
-
-// Types
-
-const aliases = {
-  collapse: 'mdi-chevron-up',
-  complete: 'mdi-check',
-  cancel: 'mdi-close-circle',
-  close: 'mdi-close',
-  delete: 'mdi-close-circle',
-  // delete (e.g. v-chip close)
-  clear: 'mdi-close-circle',
-  success: 'mdi-check-circle',
-  info: 'mdi-information',
-  warning: 'mdi-alert-circle',
-  error: 'mdi-close-circle',
-  prev: 'mdi-chevron-left',
-  next: 'mdi-chevron-right',
-  checkboxOn: 'mdi-checkbox-marked',
-  checkboxOff: 'mdi-checkbox-blank-outline',
-  checkboxIndeterminate: 'mdi-minus-box',
-  delimiter: 'mdi-circle',
-  // for carousel
-  sortAsc: 'mdi-arrow-up',
-  sortDesc: 'mdi-arrow-down',
-  expand: 'mdi-chevron-down',
-  menu: 'mdi-menu',
-  subgroup: 'mdi-menu-down',
-  dropdown: 'mdi-menu-down',
-  radioOn: 'mdi-radiobox-marked',
-  radioOff: 'mdi-radiobox-blank',
-  edit: 'mdi-pencil',
-  ratingEmpty: 'mdi-star-outline',
-  ratingFull: 'mdi-star',
-  ratingHalf: 'mdi-star-half-full',
-  loading: 'mdi-cached',
-  first: 'mdi-page-first',
-  last: 'mdi-page-last',
-  unfold: 'mdi-unfold-more-horizontal',
-  file: 'mdi-paperclip',
-  plus: 'mdi-plus',
-  minus: 'mdi-minus',
-  calendar: 'mdi-calendar',
-  treeviewCollapse: 'mdi-menu-down',
-  treeviewExpand: 'mdi-menu-right',
-  eyeDropper: 'mdi-eyedropper'
-};
-const mdi = {
-  // Not using mergeProps here, functional components merge props by default (?)
-  component: props => h(VClassIcon, {
-    ...props,
-    class: 'mdi'
-  })
-};
-
-const {mergeProps:_mergeProps,createVNode:_createVNode} = await importShared('vue');
-const {computed: computed$2,inject: inject$3,unref} = await importShared('vue');
-const IconValue = [String, Function, Object, Array];
-const IconSymbol = Symbol.for('vuetify:icons');
-const makeIconProps = propsFactory({
-  icon: {
-    type: IconValue
-  },
-  // Could not remove this and use makeTagProps, types complained because it is not required
-  tag: {
-    type: String,
-    required: true
-  }
-}, 'icon');
-const VComponentIcon = genericComponent()({
-  name: 'VComponentIcon',
-  props: makeIconProps(),
-  setup(props, _ref) {
-    let {
-      slots
-    } = _ref;
-    return () => {
-      const Icon = props.icon;
-      return _createVNode(props.tag, null, {
-        default: () => [props.icon ? _createVNode(Icon, null, null) : slots.default?.()]
-      });
-    };
-  }
-});
-const VSvgIcon = defineComponent({
-  name: 'VSvgIcon',
-  inheritAttrs: false,
-  props: makeIconProps(),
-  setup(props, _ref2) {
-    let {
-      attrs
-    } = _ref2;
-    return () => {
-      return _createVNode(props.tag, _mergeProps(attrs, {
-        "style": null
-      }), {
-        default: () => [_createVNode("svg", {
-          "class": "v-icon__svg",
-          "xmlns": "http://www.w3.org/2000/svg",
-          "viewBox": "0 0 24 24",
-          "role": "img",
-          "aria-hidden": "true"
-        }, [Array.isArray(props.icon) ? props.icon.map(path => Array.isArray(path) ? _createVNode("path", {
-          "d": path[0],
-          "fill-opacity": path[1]
-        }, null) : _createVNode("path", {
-          "d": path
-        }, null)) : _createVNode("path", {
-          "d": props.icon
-        }, null)])]
-      });
-    };
-  }
-});
-const VLigatureIcon = defineComponent({
-  name: 'VLigatureIcon',
-  props: makeIconProps(),
-  setup(props) {
-    return () => {
-      return _createVNode(props.tag, null, {
-        default: () => [props.icon]
-      });
-    };
-  }
-});
-const VClassIcon = defineComponent({
-  name: 'VClassIcon',
-  props: makeIconProps(),
-  setup(props) {
-    return () => {
-      return _createVNode(props.tag, {
-        "class": props.icon
-      }, null);
-    };
-  }
-});
-function genDefaults$1() {
-  return {
-    svg: {
-      component: VSvgIcon
-    },
-    class: {
-      component: VClassIcon
-    }
-  };
-}
-
-// Composables
-function createIcons(options) {
-  const sets = genDefaults$1();
-  const defaultSet = options?.defaultSet ?? 'mdi';
-  if (defaultSet === 'mdi' && !sets.mdi) {
-    sets.mdi = mdi;
-  }
-  return mergeDeep({
-    defaultSet,
-    sets,
-    aliases: {
-      ...aliases,
-      /* eslint-disable max-len */
-      vuetify: ['M8.2241 14.2009L12 21L22 3H14.4459L8.2241 14.2009Z', ['M7.26303 12.4733L7.00113 12L2 3H12.5261C12.5261 3 12.5261 3 12.5261 3L7.26303 12.4733Z', 0.6]],
-      'vuetify-outline': 'svg:M7.26 12.47 12.53 3H2L7.26 12.47ZM14.45 3 8.22 14.2 12 21 22 3H14.45ZM18.6 5 12 16.88 10.51 14.2 15.62 5ZM7.26 8.35 5.4 5H9.13L7.26 8.35Z',
-      'vuetify-play': ['m6.376 13.184-4.11-7.192C1.505 4.66 2.467 3 4.003 3h8.532l-.953 1.576-.006.01-.396.677c-.429.732-.214 1.507.194 2.015.404.503 1.092.878 1.869.806a3.72 3.72 0 0 1 1.005.022c.276.053.434.143.523.237.138.146.38.635-.25 2.09-.893 1.63-1.553 1.722-1.847 1.677-.213-.033-.468-.158-.756-.406a4.95 4.95 0 0 1-.8-.927c-.39-.564-1.04-.84-1.66-.846-.625-.006-1.316.27-1.693.921l-.478.826-.911 1.506Z', ['M9.093 11.552c.046-.079.144-.15.32-.148a.53.53 0 0 1 .43.207c.285.414.636.847 1.046 1.2.405.35.914.662 1.516.754 1.334.205 2.502-.698 3.48-2.495l.014-.028.013-.03c.687-1.574.774-2.852-.005-3.675-.37-.391-.861-.586-1.333-.676a5.243 5.243 0 0 0-1.447-.044c-.173.016-.393-.073-.54-.257-.145-.18-.127-.316-.082-.392l.393-.672L14.287 3h5.71c1.536 0 2.499 1.659 1.737 2.992l-7.997 13.996c-.768 1.344-2.706 1.344-3.473 0l-3.037-5.314 1.377-2.278.004-.006.004-.007.481-.831Z', 0.6]]
-      /* eslint-enable max-len */
-    }
-  }, options);
-}
-const useIcon = props => {
-  const icons = inject$3(IconSymbol);
-  if (!icons) throw new Error('Missing Vuetify Icons provide!');
-  const iconData = computed$2(() => {
-    const iconAlias = unref(props);
-    if (!iconAlias) return {
-      component: VComponentIcon
-    };
-    let icon = iconAlias;
-    if (typeof icon === 'string') {
-      icon = icon.trim();
-      if (icon.startsWith('$')) {
-        icon = icons.aliases?.[icon.slice(1)];
-      }
-    }
-    if (!icon) consoleWarn(`Could not find aliased icon "${iconAlias}"`);
-    if (Array.isArray(icon)) {
-      return {
-        component: VSvgIcon,
-        icon
-      };
-    } else if (typeof icon !== 'string') {
-      return {
-        component: VComponentIcon,
-        icon
-      };
-    }
-    const iconSetName = Object.keys(icons.sets).find(setName => typeof icon === 'string' && icon.startsWith(`${setName}:`));
-    const iconName = iconSetName ? icon.slice(iconSetName.length + 1) : icon;
-    const iconSet = icons.sets[iconSetName ?? icons.defaultSet];
-    return {
-      component: iconSet.component,
-      icon: iconName
-    };
-  });
-  return {
-    iconData
-  };
-};
 
 // Utilities
-const {computed: computed$1,inject: inject$2,provide: provide$1,ref: ref$2,watch: watch$1,watchEffect} = await importShared('vue');
+const {computed: computed$2,getCurrentScope,inject: inject$2,onScopeDispose: onScopeDispose$1,provide: provide$1,ref: ref$2,shallowRef: shallowRef$1,toRef: toRef$1,watch: watch$2,watchEffect} = await importShared('vue');
 const ThemeSymbol = Symbol.for('vuetify:theme');
 const makeThemeProps = propsFactory({
   theme: String
@@ -2916,6 +3048,7 @@ const makeThemeProps = propsFactory({
 function genDefaults() {
   return {
     defaultTheme: 'light',
+    prefix: 'v-',
     variations: {
       colors: [],
       lighten: 0,
@@ -2953,8 +3086,8 @@ function genDefaults() {
           'activated-opacity': 0.12,
           'pressed-opacity': 0.12,
           'dragged-opacity': 0.08,
-          'theme-kbd': '#212529',
-          'theme-on-kbd': '#FFFFFF',
+          'theme-kbd': '#EEEEEE',
+          'theme-on-kbd': '#000000',
           'theme-code': '#F5F5F5',
           'theme-on-code': '#000000'
         }
@@ -2966,8 +3099,8 @@ function genDefaults() {
           surface: '#212121',
           'surface-bright': '#ccbfd6',
           'surface-light': '#424242',
-          'surface-variant': '#a3a3a3',
-          'on-surface-variant': '#424242',
+          'surface-variant': '#c8c8c8',
+          'on-surface-variant': '#000000',
           primary: '#2196F3',
           'primary-darken-1': '#277CC1',
           secondary: '#54B6B2',
@@ -2990,13 +3123,17 @@ function genDefaults() {
           'activated-opacity': 0.12,
           'pressed-opacity': 0.16,
           'dragged-opacity': 0.08,
-          'theme-kbd': '#212529',
+          'theme-kbd': '#424242',
           'theme-on-kbd': '#FFFFFF',
           'theme-code': '#343434',
           'theme-on-code': '#CCCCCC'
         }
       }
-    }
+    },
+    stylesheetId: 'vuetify-theme-stylesheet',
+    scoped: false,
+    unimportant: false,
+    utilities: true
   };
 }
 function parseThemeOptions() {
@@ -3016,129 +3153,256 @@ function parseThemeOptions() {
     themes
   });
 }
+function createCssClass(lines, selector, content, scope) {
+  lines.push(`${getScopedSelector(selector, scope)} {\n`, ...content.map(line => `  ${line};\n`), '}\n');
+}
+function genCssVariables(theme, prefix) {
+  const lightOverlay = theme.dark ? 2 : 1;
+  const darkOverlay = theme.dark ? 1 : 2;
+  const variables = [];
+  for (const [key, value] of Object.entries(theme.colors)) {
+    const rgb = parseColor(value);
+    variables.push(`--${prefix}theme-${key}: ${rgb.r},${rgb.g},${rgb.b}`);
+    if (!key.startsWith('on-')) {
+      variables.push(`--${prefix}theme-${key}-overlay-multiplier: ${getLuma(value) > 0.18 ? lightOverlay : darkOverlay}`);
+    }
+  }
+  for (const [key, value] of Object.entries(theme.variables)) {
+    const color = typeof value === 'string' && value.startsWith('#') ? parseColor(value) : undefined;
+    const rgb = color ? `${color.r}, ${color.g}, ${color.b}` : undefined;
+    variables.push(`--${prefix}${key}: ${rgb ?? value}`);
+  }
+  return variables;
+}
+function genVariation(name, color, variations) {
+  const object = {};
+  if (variations) {
+    for (const variation of ['lighten', 'darken']) {
+      const fn = variation === 'lighten' ? lighten : darken;
+      for (const amount of createRange(variations[variation], 1)) {
+        object[`${name}-${variation}-${amount}`] = RGBtoHex(fn(parseColor(color), amount));
+      }
+    }
+  }
+  return object;
+}
+function genVariations(colors, variations) {
+  if (!variations) return {};
+  let variationColors = {};
+  for (const name of variations.colors) {
+    const color = colors[name];
+    if (!color) continue;
+    variationColors = {
+      ...variationColors,
+      ...genVariation(name, color, variations)
+    };
+  }
+  return variationColors;
+}
+function genOnColors(colors) {
+  const onColors = {};
+  for (const color of Object.keys(colors)) {
+    if (color.startsWith('on-') || colors[`on-${color}`]) continue;
+    const onColor = `on-${color}`;
+    const colorVal = parseColor(colors[color]);
+    onColors[onColor] = getForeground(colorVal);
+  }
+  return onColors;
+}
+function getScopedSelector(selector, scope) {
+  if (!scope) return selector;
+  const scopeSelector = `:where(${scope})`;
+  return selector === ':root' ? scopeSelector : `${scopeSelector} ${selector}`;
+}
+function upsertStyles(id, cspNonce, styles) {
+  const styleEl = getOrCreateStyleElement(id, cspNonce);
+  if (!styleEl) return;
+  styleEl.innerHTML = styles;
+}
+function getOrCreateStyleElement(id, cspNonce) {
+  if (!IN_BROWSER) return null;
+  let style = document.getElementById(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.id = id;
+    style.type = 'text/css';
+    if (cspNonce) style.setAttribute('nonce', cspNonce);
+    document.head.appendChild(style);
+  }
+  return style;
+}
 
 // Composables
 function createTheme(options) {
   const parsedOptions = parseThemeOptions(options);
-  const name = ref$2(parsedOptions.defaultTheme);
+  const _name = shallowRef$1(parsedOptions.defaultTheme);
   const themes = ref$2(parsedOptions.themes);
-  const computedThemes = computed$1(() => {
+  const systemName = shallowRef$1('light');
+  const name = computed$2({
+    get() {
+      return _name.value === 'system' ? systemName.value : _name.value;
+    },
+    set(val) {
+      _name.value = val;
+    }
+  });
+  const computedThemes = computed$2(() => {
     const acc = {};
     for (const [name, original] of Object.entries(themes.value)) {
-      const theme = acc[name] = {
+      const colors = {
+        ...original.colors,
+        ...genVariations(original.colors, parsedOptions.variations)
+      };
+      acc[name] = {
         ...original,
         colors: {
-          ...original.colors
+          ...colors,
+          ...genOnColors(colors)
         }
       };
-      if (parsedOptions.variations) {
-        for (const name of parsedOptions.variations.colors) {
-          const color = theme.colors[name];
-          if (!color) continue;
-          for (const variation of ['lighten', 'darken']) {
-            const fn = variation === 'lighten' ? lighten : darken;
-            for (const amount of createRange(parsedOptions.variations[variation], 1)) {
-              theme.colors[`${name}-${variation}-${amount}`] = RGBtoHex(fn(parseColor(color), amount));
-            }
-          }
-        }
-      }
-      for (const color of Object.keys(theme.colors)) {
-        if (/^on-[a-z]/.test(color) || theme.colors[`on-${color}`]) continue;
-        const onColor = `on-${color}`;
-        const colorVal = parseColor(theme.colors[color]);
-        theme.colors[onColor] = getForeground(colorVal);
-      }
     }
     return acc;
   });
-  const current = computed$1(() => computedThemes.value[name.value]);
-  const styles = computed$1(() => {
+  const current = toRef$1(() => computedThemes.value[name.value]);
+  const isSystem = toRef$1(() => _name.value === 'system');
+  const styles = computed$2(() => {
     const lines = [];
+    const important = parsedOptions.unimportant ? '' : ' !important';
+    const scoped = parsedOptions.scoped ? parsedOptions.prefix : '';
     if (current.value?.dark) {
-      createCssClass(lines, ':root', ['color-scheme: dark']);
+      createCssClass(lines, ':root', ['color-scheme: dark'], parsedOptions.scope);
     }
-    createCssClass(lines, ':root', genCssVariables(current.value));
+    createCssClass(lines, ':root', genCssVariables(current.value, parsedOptions.prefix), parsedOptions.scope);
     for (const [themeName, theme] of Object.entries(computedThemes.value)) {
-      createCssClass(lines, `.v-theme--${themeName}`, [`color-scheme: ${theme.dark ? 'dark' : 'normal'}`, ...genCssVariables(theme)]);
+      createCssClass(lines, `.${parsedOptions.prefix}theme--${themeName}`, [`color-scheme: ${theme.dark ? 'dark' : 'normal'}`, ...genCssVariables(theme, parsedOptions.prefix)], parsedOptions.scope);
     }
-    const bgLines = [];
-    const fgLines = [];
-    const colors = new Set(Object.values(computedThemes.value).flatMap(theme => Object.keys(theme.colors)));
-    for (const key of colors) {
-      if (/^on-[a-z]/.test(key)) {
-        createCssClass(fgLines, `.${key}`, [`color: rgb(var(--v-theme-${key})) !important`]);
+    if (parsedOptions.utilities) {
+      const bgLines = [];
+      const fgLines = [];
+      const colors = new Set(Object.values(computedThemes.value).flatMap(theme => Object.keys(theme.colors)));
+      for (const key of colors) {
+        if (key.startsWith('on-')) {
+          createCssClass(fgLines, `.${key}`, [`color: rgb(var(--${parsedOptions.prefix}theme-${key}))${important}`], parsedOptions.scope);
+        } else {
+          createCssClass(bgLines, `.${scoped}bg-${key}`, [`--${parsedOptions.prefix}theme-overlay-multiplier: var(--${parsedOptions.prefix}theme-${key}-overlay-multiplier)`, `background-color: rgb(var(--${parsedOptions.prefix}theme-${key}))${important}`, `color: rgb(var(--${parsedOptions.prefix}theme-on-${key}))${important}`], parsedOptions.scope);
+          createCssClass(fgLines, `.${scoped}text-${key}`, [`color: rgb(var(--${parsedOptions.prefix}theme-${key}))${important}`], parsedOptions.scope);
+          createCssClass(fgLines, `.${scoped}border-${key}`, [`--${parsedOptions.prefix}border-color: var(--${parsedOptions.prefix}theme-${key})`], parsedOptions.scope);
+        }
+      }
+      if (parsedOptions.layers) {
+        lines.push('@layer background {\n', ...bgLines.map(v => `  ${v}`), '}\n', '@layer foreground {\n', ...fgLines.map(v => `  ${v}`), '}\n');
       } else {
-        createCssClass(bgLines, `.bg-${key}`, [`--v-theme-overlay-multiplier: var(--v-theme-${key}-overlay-multiplier)`, `background-color: rgb(var(--v-theme-${key})) !important`, `color: rgb(var(--v-theme-on-${key})) !important`]);
-        createCssClass(fgLines, `.text-${key}`, [`color: rgb(var(--v-theme-${key})) !important`]);
-        createCssClass(fgLines, `.border-${key}`, [`--v-border-color: var(--v-theme-${key})`]);
+        lines.push(...bgLines, ...fgLines);
       }
     }
-    lines.push(...bgLines, ...fgLines);
-    return lines.map((str, i) => i === 0 ? str : `    ${str}`).join('');
+    let final = lines.map((str, i) => i === 0 ? str : `    ${str}`).join('');
+    if (parsedOptions.layers) {
+      final = '@layer vuetify.theme {\n' + lines.map(v => `  ${v}`).join('') + '\n}';
+    }
+    return final;
   });
-  function getHead() {
-    return {
-      style: [{
-        children: styles.value,
-        id: 'vuetify-theme-stylesheet',
-        nonce: parsedOptions.cspNonce || false
-      }]
-    };
+  const themeClasses = toRef$1(() => parsedOptions.isDisabled ? undefined : `${parsedOptions.prefix}theme--${name.value}`);
+  const themeNames = toRef$1(() => Object.keys(computedThemes.value));
+  if (SUPPORTS_MATCH_MEDIA) {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    function updateSystemName() {
+      systemName.value = media.matches ? 'dark' : 'light';
+    }
+    updateSystemName();
+    media.addEventListener('change', updateSystemName, {
+      passive: true
+    });
+    if (getCurrentScope()) {
+      onScopeDispose$1(() => {
+        media.removeEventListener('change', updateSystemName);
+      });
+    }
   }
   function install(app) {
     if (parsedOptions.isDisabled) return;
     const head = app._context.provides.usehead;
     if (head) {
+      function getHead() {
+        return {
+          style: [{
+            textContent: styles.value,
+            id: parsedOptions.stylesheetId,
+            nonce: parsedOptions.cspNonce || false
+          }]
+        };
+      }
       if (head.push) {
         const entry = head.push(getHead);
         if (IN_BROWSER) {
-          watch$1(styles, () => {
+          watch$2(styles, () => {
             entry.patch(getHead);
           });
         }
       } else {
         if (IN_BROWSER) {
-          head.addHeadObjs(computed$1(getHead));
+          head.addHeadObjs(toRef$1(getHead));
           watchEffect(() => head.updateDOM());
         } else {
           head.addHeadObjs(getHead());
         }
       }
     } else {
-      let styleEl = IN_BROWSER ? document.getElementById('vuetify-theme-stylesheet') : null;
       if (IN_BROWSER) {
-        watch$1(styles, updateStyles, {
+        watch$2(styles, updateStyles, {
           immediate: true
         });
       } else {
         updateStyles();
       }
       function updateStyles() {
-        if (typeof document !== 'undefined' && !styleEl) {
-          const el = document.createElement('style');
-          el.type = 'text/css';
-          el.id = 'vuetify-theme-stylesheet';
-          if (parsedOptions.cspNonce) el.setAttribute('nonce', parsedOptions.cspNonce);
-          styleEl = el;
-          document.head.appendChild(styleEl);
-        }
-        if (styleEl) styleEl.innerHTML = styles.value;
+        upsertStyles(parsedOptions.stylesheetId, parsedOptions.cspNonce, styles.value);
       }
     }
   }
-  const themeClasses = computed$1(() => parsedOptions.isDisabled ? undefined : `v-theme--${name.value}`);
+  function change(themeName) {
+    if (themeName !== 'system' && !themeNames.value.includes(themeName)) {
+      consoleWarn(`Theme "${themeName}" not found on the Vuetify theme instance`);
+      return;
+    }
+    name.value = themeName;
+  }
+  function cycle() {
+    let themeArray = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : themeNames.value;
+    const currentIndex = themeArray.indexOf(name.value);
+    const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % themeArray.length;
+    change(themeArray[nextIndex]);
+  }
+  function toggle() {
+    let themeArray = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : ['light', 'dark'];
+    cycle(themeArray);
+  }
+  const globalName = new Proxy(name, {
+    get(target, prop) {
+      return Reflect.get(target, prop);
+    },
+    set(target, prop, val) {
+      if (prop === 'value') {
+        deprecate(`theme.global.name.value = ${val}`, `theme.change('${val}')`);
+      }
+      return Reflect.set(target, prop, val);
+    }
+  });
   return {
     install,
+    change,
+    cycle,
+    toggle,
     isDisabled: parsedOptions.isDisabled,
+    isSystem,
     name,
     themes,
     current,
     computedThemes,
+    prefix: parsedOptions.prefix,
     themeClasses,
     styles,
     global: {
-      name,
+      name: globalName,
       current
     }
   };
@@ -3147,11 +3411,9 @@ function provideTheme(props) {
   getCurrentInstance('provideTheme');
   const theme = inject$2(ThemeSymbol, null);
   if (!theme) throw new Error('Could not find Vuetify theme injection');
-  const name = computed$1(() => {
-    return props.theme ?? theme.name.value;
-  });
-  const current = computed$1(() => theme.themes.value[name.value]);
-  const themeClasses = computed$1(() => theme.isDisabled ? undefined : `v-theme--${name.value}`);
+  const name = toRef$1(() => props.theme ?? theme.name.value);
+  const current = toRef$1(() => theme.themes.value[name.value]);
+  const themeClasses = toRef$1(() => theme.isDisabled ? undefined : `${theme.prefix}theme--${name.value}`);
   const newTheme = {
     ...theme,
     name,
@@ -3167,30 +3429,9 @@ function useTheme() {
   if (!theme) throw new Error('Could not find Vuetify theme injection');
   return theme;
 }
-function createCssClass(lines, selector, content) {
-  lines.push(`${selector} {\n`, ...content.map(line => `  ${line};\n`), '}\n');
-}
-function genCssVariables(theme) {
-  const lightOverlay = theme.dark ? 2 : 1;
-  const darkOverlay = theme.dark ? 1 : 2;
-  const variables = [];
-  for (const [key, value] of Object.entries(theme.colors)) {
-    const rgb = parseColor(value);
-    variables.push(`--v-theme-${key}: ${rgb.r},${rgb.g},${rgb.b}`);
-    if (!key.startsWith('on-')) {
-      variables.push(`--v-theme-${key}-overlay-multiplier: ${getLuma(value) > 0.18 ? lightOverlay : darkOverlay}`);
-    }
-  }
-  for (const [key, value] of Object.entries(theme.variables)) {
-    const color = typeof value === 'string' && value.startsWith('#') ? parseColor(value) : undefined;
-    const rgb = color ? `${color.r}, ${color.g}, ${color.b}` : undefined;
-    variables.push(`--v-${key}: ${rgb ?? value}`);
-  }
-  return variables;
-}
 
 // Utilities
-const {onBeforeUnmount: onBeforeUnmount$1,readonly,ref: ref$1,watch} = await importShared('vue');
+const {onBeforeUnmount: onBeforeUnmount$1,readonly,ref: ref$1,watch: watch$1} = await importShared('vue');
 function useResizeObserver(callback) {
   let box = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 'content';
   const resizeRef = templateRef();
@@ -3208,7 +3449,7 @@ function useResizeObserver(callback) {
     onBeforeUnmount$1(() => {
       observer.disconnect();
     });
-    watch(() => resizeRef.el, (newValue, oldValue) => {
+    watch$1(() => resizeRef.el, (newValue, oldValue) => {
       if (oldValue) {
         observer.unobserve(oldValue);
         contentRect.value = undefined;
@@ -3224,7 +3465,7 @@ function useResizeObserver(callback) {
   };
 }
 
-const {computed,inject: inject$1,onActivated,onBeforeUnmount,onDeactivated,onMounted,provide,reactive: reactive$1,ref,shallowRef} = await importShared('vue');
+const {computed: computed$1,inject: inject$1,onActivated,onBeforeUnmount,onDeactivated,onMounted,provide,reactive: reactive$1,ref,shallowRef,toRef,useId} = await importShared('vue');
 const VuetifyLayoutKey = Symbol.for('vuetify:layout');
 const VuetifyLayoutItemKey = Symbol.for('vuetify:layout-item');
 const ROOT_ZINDEX = 1000;
@@ -3259,7 +3500,7 @@ function useLayout() {
 function useLayoutItem(options) {
   const layout = inject$1(VuetifyLayoutKey);
   if (!layout) throw new Error('[Vuetify] Could not find injected layout');
-  const id = options.id ?? `layout-item-${getUid()}`;
+  const id = options.id ?? `layout-item-${useId()}`;
   const vm = getCurrentInstance('useLayoutItem');
   provide(VuetifyLayoutItemKey, {
     id
@@ -3272,7 +3513,7 @@ function useLayoutItem(options) {
     layoutItemScrimStyles
   } = layout.register(vm, {
     ...options,
-    active: computed(() => isKeptAlive.value ? false : options.active.value),
+    active: computed$1(() => isKeptAlive.value ? false : options.active.value),
     id
   });
   onBeforeUnmount(() => layout.unregister(id));
@@ -3314,7 +3555,7 @@ const generateLayers = (layout, positions, layoutSizes, activeItems) => {
 };
 function createLayout(props) {
   const parentLayout = inject$1(VuetifyLayoutKey, null);
-  const rootZIndex = computed(() => parentLayout ? parentLayout.rootZIndex.value - 100 : ROOT_ZINDEX);
+  const rootZIndex = computed$1(() => parentLayout ? parentLayout.rootZIndex.value - 100 : ROOT_ZINDEX);
   const registered = ref([]);
   const positions = reactive$1(new Map());
   const layoutSizes = reactive$1(new Map());
@@ -3325,7 +3566,7 @@ function createLayout(props) {
     resizeRef,
     contentRect: layoutRect
   } = useResizeObserver();
-  const computedOverlaps = computed(() => {
+  const computedOverlaps = computed$1(() => {
     const map = new Map();
     const overlaps = props.overlaps ?? [];
     for (const overlap of overlaps.filter(item => item.includes(':'))) {
@@ -3347,7 +3588,7 @@ function createLayout(props) {
     }
     return map;
   });
-  const layers = computed(() => {
+  const layers = computed$1(() => {
     const uniquePriorities = [...new Set([...priorities.values()].map(p => p.value))].sort((a, b) => a - b);
     const layout = [];
     for (const p of uniquePriorities) {
@@ -3356,13 +3597,13 @@ function createLayout(props) {
     }
     return generateLayers(layout, positions, layoutSizes, activeItems);
   });
-  const transitionsEnabled = computed(() => {
+  const transitionsEnabled = computed$1(() => {
     return !Array.from(disabledTransitions.values()).some(ref => ref.value);
   });
-  const mainRect = computed(() => {
+  const mainRect = computed$1(() => {
     return layers.value[layers.value.length - 1].layer;
   });
-  const mainStyles = computed(() => {
+  const mainStyles = toRef(() => {
     return {
       '--v-layout-left': convertToUnit(mainRect.value.left),
       '--v-layout-right': convertToUnit(mainRect.value.right),
@@ -3373,7 +3614,7 @@ function createLayout(props) {
       })
     };
   });
-  const items = computed(() => {
+  const items = computed$1(() => {
     return layers.value.slice(1).map((_ref, index) => {
       let {
         id
@@ -3419,9 +3660,9 @@ function createLayout(props) {
       const instances = findChildrenWithProvide(VuetifyLayoutItemKey, rootVm?.vnode);
       const instanceIndex = instances.indexOf(vm);
       if (instanceIndex > -1) registered.value.splice(instanceIndex, 0, id);else registered.value.push(id);
-      const index = computed(() => items.value.findIndex(i => i.id === id));
-      const zIndex = computed(() => rootZIndex.value + layers.value.length * 2 - index.value * 2);
-      const layoutItemStyles = computed(() => {
+      const index = computed$1(() => items.value.findIndex(i => i.id === id));
+      const zIndex = computed$1(() => rootZIndex.value + layers.value.length * 2 - index.value * 2);
+      const layoutItemStyles = computed$1(() => {
         const isHorizontal = position.value === 'left' || position.value === 'right';
         const isOppositeHorizontal = position.value === 'right';
         const isOppositeVertical = position.value === 'bottom';
@@ -3438,7 +3679,7 @@ function createLayout(props) {
         };
         if (!isMounted.value) return styles;
         const item = items.value[index.value];
-        if (!item) throw new Error(`[Vuetify] Could not find layout item "${id}"`);
+        if (!item) consoleWarn(`[Vuetify] Could not find layout item "${id}"`);
         const overlap = computedOverlaps.value.get(id);
         if (overlap) {
           item[overlap.position] += overlap.amount;
@@ -3453,7 +3694,7 @@ function createLayout(props) {
           width: !isHorizontal ? `calc(100% - ${item.left}px - ${item.right}px)` : elementSize.value ? `${elementSize.value}px` : undefined
         };
       });
-      const layoutItemScrimStyles = computed(() => ({
+      const layoutItemScrimStyles = computed$1(() => ({
         zIndex: zIndex.value - 1
       }));
       return {
@@ -3477,10 +3718,10 @@ function createLayout(props) {
     layoutRect,
     rootZIndex
   });
-  const layoutClasses = computed(() => ['v-layout', {
+  const layoutClasses = toRef(() => ['v-layout', {
     'v-layout--full-height': props.fullHeight
   }]);
-  const layoutStyles = computed(() => ({
+  const layoutStyles = toRef(() => ({
     zIndex: parentLayout ? rootZIndex.value : undefined,
     position: parentLayout ? 'relative' : undefined,
     overflow: parentLayout ? 'hidden' : undefined
@@ -3495,9 +3736,480 @@ function createLayout(props) {
   };
 }
 
-const {nextTick,reactive} = await importShared('vue');
+/**
+ * Centralized key alias mapping for consistent key normalization across the hotkey system.
+ *
+ * This maps various user-friendly aliases to canonical key names that match
+ * KeyboardEvent.key values (in lowercase) where possible.
+ */
+const keyAliasMap = {
+  // Modifier aliases (from vue-use, other libraries, and current implementation)
+  control: 'ctrl',
+  command: 'cmd',
+  option: 'alt',
+  // Arrow key aliases (common abbreviations)
+  up: 'arrowup',
+  down: 'arrowdown',
+  left: 'arrowleft',
+  right: 'arrowright',
+  // Other common key aliases
+  esc: 'escape',
+  spacebar: ' ',
+  space: ' ',
+  return: 'enter',
+  del: 'delete',
+  // Symbol aliases (existing from hotkey-parsing.ts)
+  plus: '+',
+  slash: '/',
+  underscore: '_',
+  minus: '-',
+  hyphen: '-'
+};
+
+/**
+ * Normalizes a key string to its canonical form using the alias map.
+ *
+ * @param key - The key string to normalize
+ * @returns The canonical key name in lowercase
+ */
+function normalizeKey(key) {
+  const lowerKey = key.toLowerCase();
+  return keyAliasMap[lowerKey] || lowerKey;
+}
+
+// Utilities
+
+/**
+ * Splits a single combination string into individual key parts.
+ *
+ * A combination is a set of keys that must be pressed simultaneously.
+ * e.g. `ctrl+k`, `shift--`
+ */
+function splitKeyCombination(combination) {
+  let isInternal = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
+  const emptyResult = {
+    keys: [],
+    separators: []
+  };
+  if (!combination) {
+    if (!isInternal) consoleWarn('Invalid hotkey combination: empty string provided');
+    return emptyResult;
+  }
+
+  // --- VALIDATION ---
+
+  const hasInvalidLeadingSeparator = combination.length > 1 &&
+  // Starts with a single separator followed by a non-separator character (e.g. '+a', '_a')
+  ['+', '/', '_'].some(v => combination.startsWith(v)) && !['++', '//', '__'].some(v => combination.startsWith(v));
+  const hasInvalidStructure = hasInvalidLeadingSeparator ||
+  // Disallow literal +, / or _ keys (they are delimiters)
+  combination.includes('++') || combination.includes('//') || combination.includes('__') || combination === '+' || combination === '/' || combination === '_' ||
+  // Ends with a separator that is not part of a doubled literal
+
+  combination.length > 1 && (combination.endsWith('+') || combination.endsWith('/') || combination.endsWith('_')) && combination.at(-2) !== combination.at(-1) ||
+  // Stand-alone doubled separators (dangling)
+  combination === '++' || combination === '//' || combination === '--' || combination === '__';
+  if (hasInvalidStructure) {
+    if (!isInternal) consoleWarn(`Invalid hotkey combination: "${combination}" has invalid structure`);
+    return emptyResult;
+  }
+  const keys = [];
+  const separators = [];
+  let buffer = '';
+  const flushBuffer = separator => {
+    if (buffer) {
+      separator && separators.push(separator);
+      keys.push(normalizeKey(buffer));
+      buffer = '';
+    }
+  };
+  for (let i = 0; i < combination.length; i++) {
+    const char = combination[i];
+    const nextChar = combination[i + 1];
+    if (['+', '/', '_', '-'].includes(char)) {
+      if (char === nextChar) {
+        flushBuffer(char);
+        keys.push(char);
+        i++;
+      } else if (['+', '/', '_'].includes(char)) {
+        flushBuffer(char);
+      } else {
+        buffer += char;
+      }
+    } else {
+      buffer += char;
+    }
+  }
+  flushBuffer();
+
+  // Within a combination, `-` is only valid as a literal key (e.g., `ctrl+-`).
+  // `-` cannot be part of a longer key name within a combination.
+  const hasInvalidMinus = keys.some(key => key.length > 1 && key.includes('-') && key !== '--');
+  if (hasInvalidMinus) {
+    if (!isInternal) consoleWarn(`Invalid hotkey combination: "${combination}" has invalid structure`);
+    return emptyResult;
+  }
+  if (keys.length === 0 && combination) {
+    return {
+      keys: [normalizeKey(combination)],
+      separators
+    };
+  }
+  return {
+    keys,
+    separators
+  };
+}
+
+/**
+ * Splits a hotkey string into its constituent combination groups.
+ *
+ * A sequence is a series of combinations that must be pressed in order.
+ * e.g. `a-b`, `ctrl+k-p`
+ */
+function splitKeySequence(str) {
+  if (!str) {
+    consoleWarn('Invalid hotkey sequence: empty string provided');
+    return [];
+  }
+
+  // A sequence is invalid if it starts or ends with a separator,
+  // unless it is part of a combination (e.g., `shift+-`).
+  const hasInvalidStart = str.startsWith('-') && str !== '-' && !['---', '--+'].includes(str);
+  const hasInvalidEnd = str.endsWith('-') && !str.endsWith('+-') && !str.endsWith('_-') && str !== '-' && str !== '---';
+  if (hasInvalidStart || hasInvalidEnd) {
+    consoleWarn(`Invalid hotkey sequence: "${str}" contains invalid combinations`);
+    return [];
+  }
+  const result = [];
+  let buffer = '';
+  let i = 0;
+  while (i < str.length) {
+    const char = str[i];
+    if (char === '-') {
+      // Determine if this hyphen is part of the current combination
+      const prevChar = str[i - 1];
+      const prevPrevChar = i > 1 ? str[i - 2] : undefined;
+      const precededBySeparator = ['+', '_'].includes(prevChar) && !['+', '/'].includes(prevPrevChar ?? '');
+      if (precededBySeparator) {
+        // Treat as part of the combination (e.g., 'ctrl+-')
+        buffer += char;
+        i++;
+      } else {
+        // Treat as sequence separator
+        if (buffer) {
+          result.push(buffer);
+          buffer = '';
+        } else {
+          // Empty buffer means we have a literal '-' key
+          result.push('-');
+        }
+        i++;
+      }
+    } else {
+      buffer += char;
+      i++;
+    }
+  }
+
+  // Add final buffer if it exists
+  if (buffer) {
+    result.push(buffer);
+  }
+
+  // Collapse runs of '-' so that every second '-' is removed
+  const collapsed = [];
+  let minusCount = 0;
+  for (const part of result) {
+    if (part === '-') {
+      if (minusCount % 2 === 0) collapsed.push('-');
+      minusCount++;
+    } else {
+      minusCount = 0;
+      collapsed.push(part);
+    }
+  }
+
+  // Validate that each part of the sequence is a valid combination
+  const areAllValid = collapsed.every(s => splitKeyCombination(s, true).keys.length > 0);
+  if (!areAllValid) {
+    consoleWarn(`Invalid hotkey sequence: "${str}" contains invalid combinations`);
+    return [];
+  }
+  return collapsed;
+}
+
+const {onScopeDispose,toValue,watch} = await importShared('vue');
+function useHotkey(keys, callback) {
+  let options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
+  if (!IN_BROWSER) return function () {};
+  const {
+    event = 'keydown',
+    inputs = false,
+    preventDefault = true,
+    sequenceTimeout = 1000
+  } = options;
+  const isMac = navigator?.userAgent?.includes('Macintosh') ?? false;
+  let timeout = 0;
+  let keyGroups;
+  let isSequence = false;
+  let groupIndex = 0;
+  function isInputFocused() {
+    if (toValue(inputs)) return false;
+    const activeElement = getActiveElement();
+    return activeElement && (activeElement.tagName === 'INPUT' || activeElement.tagName === 'TEXTAREA' || activeElement.isContentEditable || activeElement.contentEditable === 'true');
+  }
+  function resetSequence() {
+    groupIndex = 0;
+    clearTimeout(timeout);
+  }
+  function handler(e) {
+    const group = keyGroups[groupIndex];
+    if (!group || isInputFocused()) return;
+    if (!matchesKeyGroup(e, group, isMac)) {
+      if (isSequence) resetSequence();
+      return;
+    }
+    if (toValue(preventDefault)) e.preventDefault();
+    if (!isSequence) {
+      callback(e);
+      return;
+    }
+    clearTimeout(timeout);
+    groupIndex++;
+    if (groupIndex === keyGroups.length) {
+      callback(e);
+      resetSequence();
+      return;
+    }
+    timeout = window.setTimeout(resetSequence, toValue(sequenceTimeout));
+  }
+  function cleanup() {
+    window.removeEventListener(toValue(event), handler);
+    clearTimeout(timeout);
+  }
+  watch(() => toValue(keys), newKeys => {
+    cleanup();
+    if (newKeys) {
+      const groups = splitKeySequence(newKeys.toLowerCase());
+      isSequence = groups.length > 1;
+      keyGroups = groups;
+      resetSequence();
+      window.addEventListener(toValue(event), handler);
+    }
+  }, {
+    immediate: true
+  });
+
+  // Watch for changes in the event type to re-register the listener
+  watch(() => toValue(event), (newEvent, oldEvent) => {
+    if (oldEvent && keyGroups && keyGroups.length > 0) {
+      window.removeEventListener(oldEvent, handler);
+      window.addEventListener(newEvent, handler);
+    }
+  });
+  onScopeDispose(cleanup, true);
+  return cleanup;
+}
+function matchesKeyGroup(e, group, isMac) {
+  const {
+    modifiers,
+    actualKey
+  } = parseKeyGroup(group);
+  const expectCtrl = modifiers.ctrl || !isMac && (modifiers.cmd || modifiers.meta);
+  const expectMeta = isMac && (modifiers.cmd || modifiers.meta);
+  return e.ctrlKey === expectCtrl && e.metaKey === expectMeta && e.shiftKey === modifiers.shift && e.altKey === modifiers.alt && e.key.toLowerCase() === actualKey?.toLowerCase();
+}
+function parseKeyGroup(group) {
+  const MODIFIERS = ['ctrl', 'shift', 'alt', 'meta', 'cmd'];
+
+  // Use the shared combination splitting logic
+  const {
+    keys: parts
+  } = splitKeyCombination(group.toLowerCase());
+
+  // If the combination is invalid, return empty result
+  if (parts.length === 0) {
+    return {
+      modifiers: Object.fromEntries(MODIFIERS.map(m => [m, false])),
+      actualKey: undefined
+    };
+  }
+  const modifiers = Object.fromEntries(MODIFIERS.map(m => [m, false]));
+  let actualKey;
+  for (const part of parts) {
+    if (MODIFIERS.includes(part)) {
+      modifiers[part] = true;
+    } else {
+      actualKey = part;
+    }
+  }
+  return {
+    modifiers,
+    actualKey
+  };
+}
+
+// Utilities
+const {computed} = await importShared('vue');
+const defaultDelimiters = /[-!$%^&*()_+|~=`{}[\]:";'<>?,./\\ ]/;
+const presets = {
+  'credit-card': '#### - #### - #### - ####',
+  date: '##/##/####',
+  'date-time': '##/##/#### ##:##',
+  'iso-date': '####-##-##',
+  'iso-date-time': '####-##-## ##:##',
+  phone: '(###) ### - ####',
+  social: '###-##-####',
+  time: '##:##',
+  'time-with-seconds': '##:##:##'
+};
+const defaultTokens = {
+  '#': {
+    pattern: /[0-9]/
+  },
+  A: {
+    pattern: /[A-Z]/i,
+    convert: v => v.toUpperCase()
+  },
+  a: {
+    pattern: /[a-z]/i,
+    convert: v => v.toLowerCase()
+  },
+  N: {
+    pattern: /[0-9A-Z]/i,
+    convert: v => v.toUpperCase()
+  },
+  n: {
+    pattern: /[0-9a-z]/i,
+    convert: v => v.toLowerCase()
+  },
+  X: {
+    pattern: defaultDelimiters
+  }
+};
+function useMask(props) {
+  const mask = computed(() => {
+    if (typeof props.mask === 'string') {
+      if (props.mask in presets) return presets[props.mask];
+      return props.mask;
+    }
+    return props.mask?.mask ?? '';
+  });
+  const tokens = computed(() => {
+    return {
+      ...defaultTokens,
+      ...(isObject(props.mask) ? props.mask.tokens : null)
+    };
+  });
+  function isMask(char) {
+    return char in tokens.value;
+  }
+  function maskValidates(mask, char) {
+    if (char == null || !isMask(mask)) return false;
+    const item = tokens.value[mask];
+    if (item.pattern) return item.pattern.test(char);
+    return item.test(char);
+  }
+  function convert(mask, char) {
+    const item = tokens.value[mask];
+    return item.convert ? item.convert(char) : char;
+  }
+  function maskText(text) {
+    const trimmedText = text?.trim().replace(/\s+/g, ' ');
+    if (trimmedText == null) return '';
+    if (!mask.value.length || !trimmedText.length) return trimmedText;
+    let textIndex = 0;
+    let maskIndex = 0;
+    let newText = '';
+    while (maskIndex < mask.value.length) {
+      const mchar = mask.value[maskIndex];
+      const tchar = trimmedText[textIndex];
+
+      // Escaped character in mask, the next mask character is inserted
+      if (mchar === '\\') {
+        newText += mask.value[maskIndex + 1];
+        maskIndex += 2;
+        continue;
+      }
+      if (!isMask(mchar)) {
+        newText += mchar;
+        if (tchar === mchar) {
+          textIndex++;
+        }
+      } else if (maskValidates(mchar, tchar)) {
+        newText += convert(mchar, tchar);
+        textIndex++;
+      } else {
+        break;
+      }
+      maskIndex++;
+    }
+    return newText;
+  }
+  function unmaskText(text) {
+    if (text == null) return null;
+    if (!mask.value.length || !text.length) return text;
+    let textIndex = 0;
+    let maskIndex = 0;
+    let newText = '';
+    while (true) {
+      const mchar = mask.value[maskIndex];
+      const tchar = text[textIndex];
+      if (tchar == null) break;
+      if (mchar == null) {
+        newText += tchar;
+        textIndex++;
+        continue;
+      }
+
+      // Escaped character in mask, skip the next input character
+      if (mchar === '\\') {
+        if (tchar === mask.value[maskIndex + 1]) {
+          textIndex++;
+        }
+        maskIndex += 2;
+        continue;
+      }
+      if (maskValidates(mchar, tchar)) {
+        // masked char
+        newText += tchar;
+        textIndex++;
+        maskIndex++;
+        continue;
+      } else if (mchar !== tchar) {
+        // input doesn't match mask, skip forward until it does
+        while (true) {
+          const mchar = mask.value[maskIndex++];
+          if (mchar == null || maskValidates(mchar, tchar)) break;
+        }
+        continue;
+      }
+      textIndex++;
+      maskIndex++;
+    }
+    return newText;
+  }
+  function isValid(text) {
+    if (!text) return false;
+    return unmaskText(text) === unmaskText(maskText(text));
+  }
+  function isComplete(text) {
+    if (!text) return false;
+    const maskedText = maskText(text);
+    return maskedText.length === mask.value.length && isValid(text);
+  }
+  return {
+    isValid,
+    isComplete,
+    mask: maskText,
+    unmask: unmaskText
+  };
+}
+
+const {effectScope,nextTick,reactive} = await importShared('vue');
 function createVuetify() {
-  let vuetify = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : {};
+  let vuetify = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
   const {
     blueprint,
     ...rest
@@ -3508,84 +4220,96 @@ function createVuetify() {
     components = {},
     directives = {}
   } = options;
-  const defaults = createDefaults(options.defaults);
-  const display = createDisplay(options.display, options.ssr);
-  const theme = createTheme(options.theme);
-  const icons = createIcons(options.icons);
-  const locale = createLocale(options.locale);
-  const date = createDate(options.date, locale);
-  const goTo = createGoTo(options.goTo, locale);
-  const install = (app) => {
-    for (const key in directives) {
-      app.directive(key, directives[key]);
-    }
-    for (const key in components) {
-      app.component(key, components[key]);
-    }
-    for (const key in aliases) {
-      app.component(key, defineComponent({
-        ...aliases[key],
-        name: key,
-        aliasName: aliases[key].name
-      }));
-    }
-    theme.install(app);
-    app.provide(DefaultsSymbol, defaults);
-    app.provide(DisplaySymbol, display);
-    app.provide(ThemeSymbol, theme);
-    app.provide(IconSymbol, icons);
-    app.provide(LocaleSymbol, locale);
-    app.provide(DateOptionsSymbol, date.options);
-    app.provide(DateAdapterSymbol, date.instance);
-    app.provide(GoToSymbol, goTo);
-    if (IN_BROWSER && options.ssr) {
-      if (app.$nuxt) {
-        app.$nuxt.hook("app:suspense:resolve", () => {
-          display.update();
+  const scope = effectScope();
+  return scope.run(() => {
+    const defaults = createDefaults(options.defaults);
+    const display = createDisplay(options.display, options.ssr);
+    const theme = createTheme(options.theme);
+    const icons = createIcons(options.icons);
+    const locale = createLocale(options.locale);
+    const date = createDate(options.date, locale);
+    const goTo = createGoTo(options.goTo, locale);
+    function install(app) {
+      for (const key in directives) {
+        app.directive(key, directives[key]);
+      }
+      for (const key in components) {
+        app.component(key, components[key]);
+      }
+      for (const key in aliases) {
+        app.component(key, defineComponent({
+          ...aliases[key],
+          name: key,
+          aliasName: aliases[key].name
+        }));
+      }
+      const appScope = effectScope();
+      appScope.run(() => {
+        theme.install(app);
+      });
+      app.onUnmount(() => appScope.stop());
+      app.provide(DefaultsSymbol, defaults);
+      app.provide(DisplaySymbol, display);
+      app.provide(ThemeSymbol, theme);
+      app.provide(IconSymbol, icons);
+      app.provide(LocaleSymbol, locale);
+      app.provide(DateOptionsSymbol, date.options);
+      app.provide(DateAdapterSymbol, date.instance);
+      app.provide(GoToSymbol, goTo);
+      if (IN_BROWSER && options.ssr) {
+        if (app.$nuxt) {
+          app.$nuxt.hook('app:suspense:resolve', () => {
+            display.update();
+          });
+        } else {
+          const {
+            mount
+          } = app;
+          app.mount = function () {
+            const vm = mount(...arguments);
+            nextTick(() => display.update());
+            app.mount = mount;
+            return vm;
+          };
+        }
+      }
+      {
+        app.mixin({
+          computed: {
+            $vuetify() {
+              return reactive({
+                defaults: inject.call(this, DefaultsSymbol),
+                display: inject.call(this, DisplaySymbol),
+                theme: inject.call(this, ThemeSymbol),
+                icons: inject.call(this, IconSymbol),
+                locale: inject.call(this, LocaleSymbol),
+                date: inject.call(this, DateAdapterSymbol)
+              });
+            }
+          }
         });
-      } else {
-        const {
-          mount
-        } = app;
-        app.mount = function() {
-          const vm = mount(...arguments);
-          nextTick(() => display.update());
-          app.mount = mount;
-          return vm;
-        };
       }
     }
-    getUid.reset();
-    {
-      app.mixin({
-        computed: {
-          $vuetify() {
-            return reactive({
-              defaults: inject.call(this, DefaultsSymbol),
-              display: inject.call(this, DisplaySymbol),
-              theme: inject.call(this, ThemeSymbol),
-              icons: inject.call(this, IconSymbol),
-              locale: inject.call(this, LocaleSymbol),
-              date: inject.call(this, DateAdapterSymbol)
-            });
-          }
-        }
-      });
+    function unmount() {
+      scope.stop();
     }
-  };
-  return {
-    install,
-    defaults,
-    display,
-    theme,
-    icons,
-    locale,
-    date,
-    goTo
-  };
+    return {
+      install,
+      unmount,
+      defaults,
+      display,
+      theme,
+      icons,
+      locale,
+      date,
+      goTo
+    };
+  });
 }
-const version = "3.7.3";
+const version = "3.13.8";
 createVuetify.version = version;
+
+// Vue's inject() can only be used in setup
 function inject(key) {
   const vm = this.$;
   const provides = vm.parent?.provides ?? vm.vnode.appContext?.provides;
@@ -3594,4 +4318,4 @@ function inject(key) {
   }
 }
 
-export { defer as $, wrapInArray as A, findChildrenWithProvide as B, getUid as C, useIcon as D, flattenFragments as E, useResizeObserver as F, IN_BROWSER as G, hasEvent as H, IconValue as I, isObject as J, keyCodes as K, useLocale as L, EventProp as M, filterInputAttrs as N, matchesSelector as O, omit as P, only as Q, makeDisplayProps as R, SUPPORTS_INTERSECTION as S, useDisplay as T, useGoTo as U, focusableChildren as V, consoleError as W, defineComponent as X, deprecate as Y, getPropertyFromItem as Z, focusChild as _, isOn as a, templateRef as a0, isClickInsideElement as a1, getNextElement as a2, pick as a3, callEvent as a4, debounce as a5, ensureValidVNode as a6, checkPrintable as a7, noop as a8, useTheme as a9, useLayout as aA, CircularBuffer as aB, VuetifyLayoutKey as aC, refElement as aD, VClassIcon as aE, VComponentIcon as aF, VLigatureIcon as aG, VSvgIcon as aH, createVuetify as aI, useDefaults as aJ, version as aK, pickWithRest as aa, keys as ab, getEventCoordinates as ac, HexToHSV as ad, HSVtoHex as ae, HSLtoHSV as af, HSVtoHSL as ag, RGBtoHSV as ah, HSVtoRGB as ai, has as aj, getDecimals as ak, createRange as al, keyValues as am, SUPPORTS_EYE_DROPPER as an, HSVtoCSS as ao, RGBtoCSS as ap, getContrast as aq, isComposingIgnoreKey as ar, getObjectValueByPath as as, isEmpty as at, defineFunctionalComponent as au, breakpoints as av, useDate as aw, getWeek as ax, humanReadableFileSize as ay, provideLocale as az, getCurrentInstance as b, makeLayoutProps as c, provideTheme as d, eventName as e, createLayout as f, genericComponent as g, provideDefaults as h, includes as i, convertToUnit as j, destructComputed as k, isCssColor as l, makeThemeProps as m, isParsableColor as n, parseColor as o, propsFactory as p, getForeground as q, getCurrentInstanceName as r, clamp as s, consoleWarn as t, useRtl as u, makeLayoutItemProps as v, useProxiedModel as w, useToggleScope as x, useLayoutItem as y, deepEqual as z };
+export { focusableChildren as $, onlyDefinedProps as A, clamp as B, consoleWarn as C, makeLayoutItemProps as D, useProxiedModel as E, useToggleScope as F, useLayoutItem as G, wrapInArray as H, IS_WEBKIT as I, findChildrenWithProvide as J, IconValue as K, useTheme as L, useIcon as M, flattenFragments as N, useResizeObserver as O, PREFERS_REDUCED_MOTION as P, hasEvent as Q, IN_BROWSER as R, SUPPORTS_INTERSECTION as S, useLocale as T, EventProp as U, filterInputAttrs as V, matchesSelector as W, pick as X, makeDisplayProps as Y, useDisplay as Z, useGoTo as _, isOn as a, consoleError as a0, defineComponent as a1, deprecate as a2, getPropertyFromItem as a3, focusChild as a4, CircularBuffer as a5, defer as a6, getActiveElement as a7, templateRef as a8, isClickInsideElement as a9, isComposingIgnoreKey as aA, deepToRaw as aB, getObjectValueByPath as aC, isEmpty as aD, defineFunctionalComponent as aE, breakpoints as aF, createDateRange as aG, daysDiff as aH, humanReadableFileSize as aI, splitKeySequence as aJ, splitKeyCombination as aK, mergeDeep as aL, useLayout as aM, extractNumber as aN, VuetifyLayoutKey as aO, refElement as aP, SUPPORTS_MATCH_MEDIA as aQ, renderSlot as aR, VClassIcon as aS, VComponentIcon as aT, VLigatureIcon as aU, VSvgIcon as aV, createVuetify as aW, version as aX, useDefaults as aY, useHotkey as aZ, useMask as a_, getNextElement as aa, debounce as ab, camelizeProps as ac, ensureValidVNode as ad, checkPrintable as ae, noop as af, pickWithRest as ag, provideLocale as ah, useDate as ai, keys as aj, getEventCoordinates as ak, HSVtoRGB as al, HSVtoHSL as am, HSVtoHex as an, has as ao, RGBtoHSV as ap, HSLtoHSV as aq, HexToHSV as ar, getDecimals as as, createRange as at, keyValues as au, SUPPORTS_EYE_DROPPER as av, HSVtoCSS as aw, RGBtoCSS as ax, getContrast as ay, escapeForRegex as az, isPrimitive as b, callEvent as c, getCurrentInstance as d, eventName as e, makeThemeProps as f, genericComponent as g, provideTheme as h, includes as i, createLayout as j, deceleratedEasing as k, acceleratedEasing as l, makeLayoutProps as m, provideDefaults as n, omit as o, propsFactory as p, convertToUnit as q, destructComputed as r, standardEasing as s, isCssColor as t, useRtl as u, isParsableColor as v, parseColor as w, getForeground as x, getCurrentInstanceName as y, isObject as z };

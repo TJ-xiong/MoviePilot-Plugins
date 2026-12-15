@@ -1,5 +1,7 @@
-import { importShared } from './__federation_fn_import-JrT3xvdd.js';
-import { _ as _export_sfc } from './_plugin-vue_export-helper-pcqpp-6-.js';
+import { importShared } from './__federation_fn_import-054b33c3.js';
+import { _ as _export_sfc } from './_plugin-vue_export-helper-c4c0bc37.js';
+
+const Config_vue_vue_type_style_index_0_scoped_5ac8cb8d_lang = '';
 
 const {resolveComponent:_resolveComponent,createVNode:_createVNode,createElementVNode:_createElementVNode,withCtx:_withCtx,toDisplayString:_toDisplayString,normalizeClass:_normalizeClass,openBlock:_openBlock,createElementBlock:_createElementBlock,createCommentVNode:_createCommentVNode,Transition:_Transition,createTextVNode:_createTextVNode,vModelCheckbox:_vModelCheckbox,withDirectives:_withDirectives,createBlock:_createBlock} = await importShared('vue');
 
