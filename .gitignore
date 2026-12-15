@@ -4,8 +4,9 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
-dist/
-build/
+
+# Node（前端构建产物 dist/ 需要提交，不能忽略）
+node_modules/
 
 # IDE
 .idea/

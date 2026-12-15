@@ -237,6 +237,78 @@ class QuarkClient:
         except Exception as exc:  # noqa: BLE001
             return False, str(exc)
 
+    def account_info(self) -> Dict[str, Any]:
+        """获取夸克账号与空间信息（兼容多种返回结构）。"""
+        info = {
+            "connected": False,
+            "space_total": 0,
+            "space_used": 0,
+            "space_free": 0,
+            "member_type": "",
+            "nickname": "",
+            "expire_time": "",
+            "error": "",
+        }
+        if not self.cookie:
+            info["error"] = "未配置 Cookie"
+            return info
+
+        # 优先：member 端点（含容量 + 会员信息）
+        try:
+            resp = self._session.get(
+                "https://pan.quark.cn/1/clouddrive/member",
+                params=dict(DEFAULT_PARAMS),
+                timeout=self.timeout,
+            )
+            self._update_cookies_from_response(resp)
+            data = resp.json()
+            if resp.status_code == 200 and data.get("code") == 0:
+                d = data.get("data", {}) or {}
+                total = self._to_int(d.get("total_capacity") or d.get("total"))
+                used = self._to_int(d.get("use_capacity") or d.get("used"))
+                if total or used:
+                    info["space_total"] = total
+                    info["space_used"] = used
+                    info["space_free"] = max(total - used, 0)
+                    info["connected"] = True
+                info["member_type"] = str(d.get("member_type") or d.get("memberType") or "")
+                info["nickname"] = str(d.get("nickname") or d.get("user_name") or d.get("name") or "")
+                info["expire_time"] = str(d.get("expire_time") or d.get("member_expire_time") or "")
+        except Exception as exc:  # noqa: BLE001
+            info["error"] = f"账号信息获取失败：{exc}"
+
+        # 回退：capacity 端点
+        if not info["connected"] or (info["space_total"] == 0 and info["space_used"] == 0):
+            try:
+                resp = self._session.get(
+                    f"{BASE_URL}/capacity",
+                    params=dict(DEFAULT_PARAMS),
+                    timeout=self.timeout,
+                )
+                self._update_cookies_from_response(resp)
+                data = resp.json()
+                if resp.status_code == 200 and data.get("code") == 0:
+                    d = data.get("data", {}) or {}
+                    cap = d.get("cap_info", {}) or d
+                    total = self._to_int(cap.get("total_capacity") or cap.get("total") or d.get("total"))
+                    used = self._to_int(cap.get("use_capacity") or cap.get("used") or d.get("used"))
+                    if total or used:
+                        info["space_total"] = total
+                        info["space_used"] = used
+                        info["space_free"] = max(total - used, 0)
+                        info["connected"] = True
+            except Exception:  # noqa: BLE001
+                pass
+
+        return info
+
+    @staticmethod
+    def _to_int(value: Any) -> int:
+        try:
+            return int(float(value or 0))
+        except (TypeError, ValueError):
+            return 0
+
     # ------------------------------------------------------------------
     # 文件操作
     # ------------------------------------------------------------------

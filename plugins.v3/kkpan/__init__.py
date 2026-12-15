@@ -221,66 +221,39 @@ class Kkpan(_PluginBase):
             "watch_dirs": "",
         }
 
+    @staticmethod
+    def get_render_mode() -> tuple[str, str]:
+        """使用 Vue 联邦前端渲染配置页与详情页。"""
+        return "vue", "dist/assets"
+
     def get_page(self) -> list[dict]:
-        cookie_state = "已配置" if self._cookie else "未配置（请填写 Cookie 或扫码登录）"
-        return [
-            {
-                "component": "VAlert",
-                "props": {"type": "info", "variant": "tonal", "text": f"Cookie 状态：{cookie_state}"},
-            },
-            {
-                "component": "VAlert",
-                "props": {
-                    "type": "warning",
-                    "variant": "tonal",
-                    "text": "扫码登录请调用插件接口：POST /api/v1/plugin/Kkpan/qrcode 获取二维码，"
-                    "再用 GET /api/v1/plugin/Kkpan/qrcode/poll?state_id=... 轮询登录结果。",
-                },
-            },
-        ]
+        # Vue 模式下由 dist/assets 提供的 Page 组件渲染详情页
+        return []
 
     # ------------------------------------------------------------------
     # 插件 API
     # ------------------------------------------------------------------
 
     def get_api(self) -> list[dict[str, Any]]:
+        def route(path: str, endpoint: Any, method: str, summary: str) -> dict[str, Any]:
+            return {"path": path, "endpoint": endpoint, "methods": [method], "auth": "bear", "summary": summary}
+
         return [
-            {
-                "path": "/test",
-                "endpoint": self.api_test,
-                "methods": ["GET"],
-                "auth": "bear",
-                "summary": "测试夸克连接",
-            },
-            {
-                "path": "/folders",
-                "endpoint": self.api_folders,
-                "methods": ["GET"],
-                "auth": "bear",
-                "summary": "浏览目录（用于选择目标目录）",
-            },
-            {
-                "path": "/qrcode",
-                "endpoint": self.api_qrcode,
-                "methods": ["POST"],
-                "auth": "bear",
-                "summary": "开始扫码登录，返回二维码",
-            },
-            {
-                "path": "/qrcode/poll",
-                "endpoint": self.api_qrcode_poll,
-                "methods": ["GET"],
-                "auth": "bear",
-                "summary": "轮询扫码登录结果",
-            },
-            {
-                "path": "/scan",
-                "endpoint": self.api_scan,
-                "methods": ["POST"],
-                "auth": "bear",
-                "summary": "立即扫描监控目录并上传",
-            },
+            route("/account", self.api_account, "GET", "夸克账号与空间信息"),
+            route("/test", self.api_test, "GET", "测试夸克连接"),
+            route("/files", self.api_files, "GET", "浏览目录（文件+文件夹）"),
+            route("/folders", self.api_folders, "GET", "子文件夹列表"),
+            route("/qrcode", self.api_qrcode, "POST", "开始扫码登录，返回二维码"),
+            route("/qrcode/poll", self.api_qrcode_poll, "GET", "轮询扫码登录结果"),
+            route("/scan", self.api_scan, "POST", "立即扫描监控目录并上传"),
+            route("/sync/status", self.api_sync_status, "GET", "同步状态"),
         ]
+
+    def api_account(self) -> dict[str, Any]:
+        try:
+            return {"success": True, "data": self._build_client().account_info()}
+        except Exception as exc:  # noqa: BLE001
+            return {"success": False, "message": str(exc)}
 
     def api_test(self) -> dict[str, Any]:
         try:
@@ -289,38 +262,50 @@ class Kkpan(_PluginBase):
         except Exception as exc:  # noqa: BLE001
             return {"success": False, "message": str(exc)}
 
-    def api_folders(self, parent_id: str = "0") -> list[dict[str, Any]]:
+    def api_files(self, parent_id: str = "0") -> dict[str, Any]:
+        try:
+            items = self._build_client().list_files(parent_id)
+            return {"success": True, "data": {"parent_id": parent_id, "items": items}}
+        except Exception as exc:  # noqa: BLE001
+            return {"success": False, "message": str(exc)}
+
+    def api_folders(self, parent_id: str = "0") -> dict[str, Any]:
         try:
             folders = self._build_client().list_folders(parent_id)
-            return [{"fid": f["fid"], "name": f["name"]} for f in folders]
+            return {"success": True, "data": [{"fid": f["fid"], "name": f["name"]} for f in folders]}
         except Exception as exc:  # noqa: BLE001
-            logger.error(f"浏览夸克目录失败：{exc}")
-            return []
+            return {"success": False, "message": str(exc)}
 
     def api_qrcode(self) -> dict[str, Any]:
         if not self._qr_login:
             self._qr_login = QuarkQrLogin()
         try:
-            return self._qr_login.start()
+            return {"success": True, "data": self._qr_login.start()}
         except Exception as exc:  # noqa: BLE001
-            return {"status": "failed", "message": str(exc)}
+            return {"success": False, "message": str(exc)}
 
     def api_qrcode_poll(self, state_id: str = "") -> dict[str, Any]:
         if not self._qr_login or not state_id:
-            return {"status": "failed", "message": "缺少 state_id"}
+            return {"success": False, "message": "缺少 state_id"}
         result = self._qr_login.poll(state_id)
         if result.get("status") == "success" and result.get("cookie"):
-            # 扫码成功自动写入配置
             self._cookie = result["cookie"]
             self.update_config({"cookie": self._cookie})
             result["message"] = "登录成功，Cookie 已保存"
-        return result
+        return {"success": True, "data": result}
 
     def api_scan(self) -> dict[str, Any]:
         if not self._enabled:
             return {"success": False, "message": "插件未启用"}
         self._schedule_scan("手动触发", delay_seconds=1)
         return {"success": True, "message": "已提交扫描任务"}
+
+    def api_sync_status(self) -> dict[str, Any]:
+        try:
+            uploaded = self._load_uploaded()
+            return {"success": True, "data": {"uploaded_count": len(uploaded), "scanning": self._scanning}}
+        except Exception as exc:  # noqa: BLE001
+            return {"success": False, "message": str(exc)}
 
     # ------------------------------------------------------------------
     # 定时服务
