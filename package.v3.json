@@ -1,0 +1,15 @@
+{
+  "Kkpan": {
+    "name": "夸克网盘同步",
+    "description": "下载/入库完成后，自动把本地媒体文件增量上传到夸克网盘。",
+    "labels": "网盘",
+    "version": "1.0.0",
+    "icon": "kkpan.png",
+    "author": "TJ-xiong",
+    "level": 2,
+    "system_version": ">=3.0.0",
+    "history": {
+      "v1.0.0": "首次发布。"
+    }
+  }
+}
