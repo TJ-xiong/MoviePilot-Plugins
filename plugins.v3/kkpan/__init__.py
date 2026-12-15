@@ -4,7 +4,7 @@
 配合 LitePan 等网盘项目实现海报刮削与在线播放。
 
 触发方式：
-- 事件：整理入库完成（TransferComplete）、下载完成（DownloadCompleted）
+- 事件：整理入库完成（TransferComplete）
 - 定时：get_service() 周期扫描配置的本地目录，增量上传新增媒体文件
 登录方式：
 - 手动填写 Cookie（设置项）
@@ -59,7 +59,6 @@ class Kkpan(_PluginBase):
     _target_folder_id: str = "0"
     _watch_dirs: List[str] = []
     _upload_on_transfer: bool = True
-    _upload_on_download: bool = False
     _cron: str = "0 * * * *"
     _conflict_policy: str = "overwrite"
     _notify: bool = True
@@ -80,7 +79,6 @@ class Kkpan(_PluginBase):
         self._target_folder_id = str(config.get("target_folder_id") or "0") or "0"
         self._watch_dirs = self._normalize_watch_dirs(config.get("watch_dirs"))
         self._upload_on_transfer = bool(config.get("upload_on_transfer", True))
-        self._upload_on_download = bool(config.get("upload_on_download", False))
         self._cron = str(config.get("cron") or "0 * * * *")
         self._conflict_policy = str(config.get("conflict_policy") or "overwrite")
         self._notify = bool(config.get("notify", True))
@@ -113,7 +111,7 @@ class Kkpan(_PluginBase):
                         "content": [
                             {
                                 "component": "VCol",
-                                "props": {"cols": 12, "md": 4},
+                                "props": {"cols": 12, "md": 6},
                                 "content": [
                                     {
                                         "component": "VSwitch",
@@ -123,21 +121,11 @@ class Kkpan(_PluginBase):
                             },
                             {
                                 "component": "VCol",
-                                "props": {"cols": 12, "md": 4},
+                                "props": {"cols": 12, "md": 6},
                                 "content": [
                                     {
                                         "component": "VSwitch",
                                         "props": {"model": "upload_on_transfer", "label": "入库完成后上传"},
-                                    }
-                                ],
-                            },
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 4},
-                                "content": [
-                                    {
-                                        "component": "VSwitch",
-                                        "props": {"model": "upload_on_download", "label": "下载完成后扫描上传"},
                                     }
                                 ],
                             },
@@ -224,7 +212,6 @@ class Kkpan(_PluginBase):
         ], {
             "enabled": False,
             "upload_on_transfer": True,
-            "upload_on_download": False,
             "notify": True,
             "cron": "0 * * * *",
             "cookie": "",
@@ -362,13 +349,6 @@ class Kkpan(_PluginBase):
         if not self._enabled or not self._upload_on_transfer:
             return
         self._schedule_scan("整理入库完成", delay_seconds=5)
-
-    @eventmanager.register(EventType.DownloadCompleted)
-    def on_download_complete(self, event: Event) -> None:
-        """下载完成：延迟扫描监控目录。"""
-        if not self._enabled or not self._upload_on_download:
-            return
-        self._schedule_scan("下载完成", delay_seconds=10)
 
     # ------------------------------------------------------------------
     # 内部逻辑
