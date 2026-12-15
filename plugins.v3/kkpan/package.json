@@ -7,6 +7,7 @@
     "build": "vite build && node -e \"const f=require('fs'),p='dist/assets/remoteEntry.js';f.writeFileSync(p,f.readFileSync(p,'utf8').replace(/[ \\\\t]+$/gm,''))\""
   },
   "dependencies": {
+    "qrcode": "^1.5.4",
     "vue": "^3.5.13",
     "vuetify": "3.7.3"
   },

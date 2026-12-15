@@ -1,15 +1,15 @@
 {
   "Kkpan": {
-    "name": "夸克网盘同步",
-    "description": "下载/入库完成后，自动把本地媒体文件增量上传到夸克网盘。",
-    "labels": "网盘",
+    "name": "夸克网盘",
+    "description": "把夸克网盘注册为 MoviePilot 存储，支持文件管理、分享、缩略图与扫码登录。",
+    "labels": "网盘,存储",
     "version": "1.0.0",
     "icon": "kkpan.png",
     "author": "TJ-xiong",
     "level": 1,
     "system_version": ">=3.0.0",
     "history": {
-      "v1.0.0": "首次发布。"
+      "v1.0.0": "复刻 VueQuarkDisk 存储能力，UI 采用 iOS Liquid Glass 风格。"
     }
   }
 }

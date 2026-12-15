@@ -1,828 +1,1033 @@
-"""夸克网盘客户端（同步、自包含）。
-
-参考 LitePan 的夸克驱动实现移植而来，只保留 MoviePilot 插件需要的核心能力：
-登录（Cookie / 扫码）、列目录、创建目录、重命名、移动、删除、分片上传（含秒传）。
-
-本模块不依赖 MoviePilot 宿主，只依赖标准库与 requests / qrcode，方便独立测试。
+"""
+夸克网盘 HTTP 客户端
 """
 
-import base64
-import hashlib
-import io
-import json
-import mimetypes
-import os
-import re
+from __future__ import annotations
+
 import time
 import uuid
-from email.utils import formatdate
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional
 
 import requests
 
-# ---------------------------------------------------------------------------
-# 常量与端点（来自 LitePan drivers/Quark_Reverse/api.py）
-# ---------------------------------------------------------------------------
-
-BASE_URL = "https://drive.quark.cn/1/clouddrive"
-REFERER = "https://pan.quark.cn"
-
-USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) quark-cloud-drive/2.5.20 Chrome/100.0.4896.160 "
-    "Electron/18.3.5.4-b478491100 Safari/537.36 Channel/pckk_other_ch"
-)
-
-QR_LOGIN_UA = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36"
-)
-
-ENDPOINTS = {
-    "file_list": "/file/sort",
-    "download": "/file/download",
-    "create_folder": "/file",
-    "upload_pre": "/file/upload/pre",
-    "update_hash": "/file/update/hash",
-    "upload_auth": "/file/upload/auth",
-    "upload_finish": "/file/upload/finish",
-    "rename": "/file/rename",
-    "move": "/file/move",
-    "trash": "/file/delete",
-}
-
-# 业务字段映射：插件内部字段名 -> 夸克接口字段名
-FIELD_MAPPING = {
-    "file_list": {"parent_id": "pdir_fid", "page": "_page", "size": "_size", "fetch_total": "_fetch_total"},
-    "download": {"file_ids": "fids"},
-    "create_folder": {"parent_id": "pdir_fid", "name": "file_name"},
-    "rename": {"file_id": "fid", "new_name": "file_name"},
-    "move": {"file_ids": "fids", "target_parent_id": "pdir_fid"},
-    "trash": {"file_ids": "filelist", "action_type": "action_type"},
-}
-
-DEFAULT_PARAMS = {"pr": "ucpro", "fr": "pc"}
-
-# CAS 扫码登录端点
-CAS_GET_TOKEN = "https://uop.quark.cn/cas/ajax/getTokenForQrcodeLogin"
-CAS_GET_TICKET = "https://uop.quark.cn/cas/ajax/getServiceTicketByQrcodeToken"
-PAN_ACCOUNT_INFO = "https://pan.quark.cn/account/info"
-QR_BASE_URL = "https://su.quark.cn/4_eMHBJ"
-CLIENT_ID = "532"
-CAS_STATUS_OK = 2000000
-CAS_STATUS_FAIL = {50004002, 50004003, 50004004}
-QR_CODE_TIMEOUT_SEC = 300
-
-COOKIE_IGNORE_KEYS = {"_gid", "_ga", "isg", "l"}
-
-OSS_USER_AGENT = "aliyun-sdk-js/6.6.1 Chrome 98.0.4758.80 on Windows 10 64-bit"
-
-_ALREADY_DELETED_CODE = 23004
-
-
-# ---------------------------------------------------------------------------
-# 工具函数
-# ---------------------------------------------------------------------------
-
-def _map_params(params: Dict[str, Any], operation: str) -> Dict[str, Any]:
-    mapping = FIELD_MAPPING.get(operation, {})
-    return {mapping.get(k, k): v for k, v in params.items()}
-
-
-def _get_path(data: Any, path: str) -> Any:
-    cur = data
-    for key in path.split("."):
-        if isinstance(cur, dict) and key in cur:
-            cur = cur[key]
-        else:
-            return None
-    return cur
-
-
-def _check_success(data: Dict[str, Any]) -> Tuple[bool, str]:
-    status = data.get("status", 0)
-    code = data.get("code", 0)
-    message = data.get("message", "未知错误")
-    if status >= 400 or code != 0:
-        return False, message
-    return True, ""
-
-
-def _guess_mime_type(file_name: str) -> str:
-    mime, _ = mimetypes.guess_type(file_name or "")
-    return mime or "application/octet-stream"
-
-
-def _oss_date() -> str:
-    return formatdate(timeval=None, localtime=False, usegmt=True)
-
-
-def _normalize_etag(etag: str) -> str:
-    normalized = str(etag or "").strip().strip('"')
-    return f'"{normalized}"' if normalized else ""
-
-
-class QuarkError(Exception):
-    """夸克接口或业务错误。"""
+from app.log import logger
 
 
 class QuarkClient:
-    """夸克网盘同步客户端。"""
+    """
+    夸克网盘 HTTP 客户端（Cookie 认证）。
+    """
 
-    def __init__(self, cookie: str = "", root_folder_id: str = "0", timeout: int = 30):
-        self.cookie = cookie or ""
-        self.root_folder_id = root_folder_id or "0"
-        self.timeout = timeout
+    BASE_URL = "https://drive-pc.quark.cn/1/clouddrive"
+    SHARE_BASE_URL = "https://drive.quark.cn/1/clouddrive"
+    PAN_CLOUDDRIVE_URL = "https://pan.quark.cn/1/clouddrive"
+    ACCOUNT_URL = "https://pan.quark.cn/account"
+    QR_LOGIN_URL = "https://uop.quark.cn/cas/ajax"
+
+    DEFAULT_PARAMS = {
+        "pr": "ucpro",
+        "fr": "pc",
+        "uc_param_str": "",
+    }
+
+    DEFAULT_HEADERS = {
+        "user-agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+        ),
+        "referer": "https://pan.quark.cn/",
+        "origin": "https://pan.quark.cn",
+        "accept": "application/json, text/plain, */*",
+        "accept-language": "zh-CN,zh;q=0.9",
+        "content-type": "application/json",
+        "x-requested-with": "XMLHttpRequest",
+        "x-client-version": "3.1.0",
+        "x-platform-version": "web",
+        "x-platform-type": "web",
+        "x-sdk-version": "3.1.0",
+        "x-device-model": "web",
+        "x-device-name": "Chrome",
+        "x-device-platform": "web",
+        "x-app-id": "30",
+        "x-app-version": "3.1.0",
+        "x-app-package": "com.quark.pan",
+    }
+
+    def __init__(
+        self,
+        cookie: str = "",
+        on_cookie_refresh: Callable[[str], None] = None,
+    ):
+        """
+        初始化客户端。
+
+        Args:
+            cookie: Cookie 字符串，格式 "key1=value1; key2=value2"
+            on_cookie_refresh: Cookie 刷新后的回调函数
+        """
+        self._cookie = (cookie or "").strip()
+        self._on_cookie_refresh = on_cookie_refresh
+        self._device_id = str(int(time.time() * 1000))
         self._session = requests.Session()
-        self._session.headers.update(
-            {
-                "User-Agent": USER_AGENT,
-                "Referer": REFERER,
-                "Accept": "application/json, text/plain, */*",
-            }
-        )
-        self._apply_cookie_header()
+        self._session.headers.update(self.DEFAULT_HEADERS)
+        self._last_qr_token: str = ""
+        self._qr_expires_at: float = 0
 
-    # ------------------------------------------------------------------
-    # 认证
-    # ------------------------------------------------------------------
+    @property
+    def cookie(self) -> str:
+        return self._cookie
 
-    def _apply_cookie_header(self) -> None:
-        if self.cookie:
-            self._session.headers["Cookie"] = self.cookie
-        else:
-            self._session.headers.pop("Cookie", None)
+    @property
+    def is_logged_in(self) -> bool:
+        return bool(self._cookie and "__pus" in self._cookie)
 
-    def set_cookie(self, cookie: str) -> None:
-        self.cookie = cookie or ""
-        self._apply_cookie_header()
+    def get_uid_from_cookie(self) -> str:
+        """
+        从 Cookie 字符串中提取 __uid 值。
+        """
+        if not self._cookie:
+            return ""
+        for part in self._cookie.split(";"):
+            part = part.strip()
+            if part.startswith("__uid="):
+                return part[len("__uid="):]
+        return ""
 
-    def _update_cookies_from_response(self, resp: requests.Response) -> bool:
-        """跟踪响应 Cookie 中的 __puus/__pus，自动刷新登录态。"""
-        incoming: Dict[str, str] = {}
-        for name in ("__puus", "__pus"):
-            if name in resp.cookies and resp.cookies.get(name):
-                incoming[name] = resp.cookies.get(name)
+    def _get_timestamp(self) -> int:
+        return int(time.time() * 1000)
 
-        if not incoming:
-            return False
+    def _build_params(self, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        params = self.DEFAULT_PARAMS.copy()
+        params["__t"] = self._get_timestamp()
+        params["__dt"] = 1000
+        if extra:
+            params.update(extra)
+        return params
 
-        current: Dict[str, str] = {}
-        for item in (self.cookie or "").split(";"):
+    def _build_headers(self, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+        headers = self.DEFAULT_HEADERS.copy()
+        headers["x-device-id"] = self._device_id
+        if self._cookie:
+            headers["cookie"] = self._cookie
+        if extra:
+            headers.update(extra)
+        return headers
+
+    def _update_cookie_from_response(self, response):
+        """从响应中提取 __pus/__puus 并刷新 Cookie（与 v2 一致）。"""
+        if not response or not hasattr(response, "cookies"):
+            return
+        cookie_dict = {}
+        for item in self._cookie.split(";"):
             item = item.strip()
             if "=" in item:
-                k, v = item.split("=", 1)
-                current[k.strip()] = v.strip()
+                key, value = item.split("=", 1)
+                cookie_dict[key] = value
+        updated = False
+        for key in ["__puus", "__pus"]:
+            if key in response.cookies:
+                cookie_dict[key] = response.cookies.get(key)
+                updated = True
+        if updated:
+            self._cookie = "; ".join(f"{k}={v}" for k, v in cookie_dict.items())
 
-        changed = False
-        for name, value in incoming.items():
-            if current.get(name) != value:
-                current[name] = value
-                changed = True
-
-        if changed:
-            self.cookie = "; ".join(f"{k}={v}" for k, v in current.items())
-            self._apply_cookie_header()
-        return changed
-
-    # ------------------------------------------------------------------
-    # 通用请求
-    # ------------------------------------------------------------------
-
-    def _api_request(self, operation: str, method: str, **kwargs) -> Dict[str, Any]:
-        params = dict(kwargs.pop("params", {}) or {})
-        if params:
-            params = _map_params(params, operation)
-        params.update(DEFAULT_PARAMS)
-        if operation == "rename":
-            params["uc_param_str"] = ""
-
-        url = BASE_URL + ENDPOINTS[operation]
-        resp = self._session.request(method, url, params=params, timeout=self.timeout, **kwargs)
-
-        self._update_cookies_from_response(resp)
-
-        if resp.status_code >= 400:
-            text = resp.text[:500]
-            if resp.status_code == 401:
-                raise QuarkError("Cookie 认证失败，请检查 Cookie 是否有效或已过期")
-            if resp.status_code == 403:
-                raise QuarkError("访问被拒绝，可能是 Cookie 权限不足")
-            raise QuarkError(f"HTTP {resp.status_code}: {text}")
-
-        try:
-            data = resp.json()
-        except Exception:
-            raise QuarkError(f"API 返回非 JSON 内容: {resp.text[:200]}")
-
-        ok, message = _check_success(data)
-        if not ok:
-            raise QuarkError(message)
-        return data
-
-    # ------------------------------------------------------------------
-    # 连接测试
-    # ------------------------------------------------------------------
-
-    def test_connection(self) -> Tuple[bool, str]:
-        if not self.cookie:
-            return False, "Cookie 为空"
-        try:
-            self._api_request(
-                "file_list",
-                "GET",
-                params={"pdir_fid": self.root_folder_id, "_page": 1, "_size": 1, "_fetch_total": 1},
-            )
-            return True, "夸克网盘连接成功"
-        except Exception as exc:  # noqa: BLE001
-            return False, str(exc)
-
-    def account_info(self) -> Dict[str, Any]:
-        """获取夸克账号与空间信息（兼容多种返回结构）。"""
-        info = {
-            "connected": False,
-            "space_total": 0,
-            "space_used": 0,
-            "space_free": 0,
-            "member_type": "",
-            "nickname": "",
-            "expire_time": "",
-            "error": "",
-        }
-        if not self.cookie:
-            info["error"] = "未配置 Cookie"
-            return info
-
-        # 优先：member 端点（含容量 + 会员信息）
-        try:
-            resp = self._session.get(
-                "https://pan.quark.cn/1/clouddrive/member",
-                params=dict(DEFAULT_PARAMS),
-                timeout=self.timeout,
-            )
-            self._update_cookies_from_response(resp)
-            data = resp.json()
-            if resp.status_code == 200 and data.get("code") == 0:
-                d = data.get("data", {}) or {}
-                total = self._to_int(d.get("total_capacity") or d.get("total"))
-                used = self._to_int(d.get("use_capacity") or d.get("used"))
-                if total or used:
-                    info["space_total"] = total
-                    info["space_used"] = used
-                    info["space_free"] = max(total - used, 0)
-                    info["connected"] = True
-                info["member_type"] = str(d.get("member_type") or d.get("memberType") or "")
-                info["nickname"] = str(d.get("nickname") or d.get("user_name") or d.get("name") or "")
-                info["expire_time"] = str(d.get("expire_time") or d.get("member_expire_time") or "")
-        except Exception as exc:  # noqa: BLE001
-            info["error"] = f"账号信息获取失败：{exc}"
-
-        # 回退：capacity 端点
-        if not info["connected"] or (info["space_total"] == 0 and info["space_used"] == 0):
-            try:
-                resp = self._session.get(
-                    f"{BASE_URL}/capacity",
-                    params=dict(DEFAULT_PARAMS),
-                    timeout=self.timeout,
-                )
-                self._update_cookies_from_response(resp)
-                data = resp.json()
-                if resp.status_code == 200 and data.get("code") == 0:
-                    d = data.get("data", {}) or {}
-                    cap = d.get("cap_info", {}) or d
-                    total = self._to_int(cap.get("total_capacity") or cap.get("total") or d.get("total"))
-                    used = self._to_int(cap.get("use_capacity") or cap.get("used") or d.get("used"))
-                    if total or used:
-                        info["space_total"] = total
-                        info["space_used"] = used
-                        info["space_free"] = max(total - used, 0)
-                        info["connected"] = True
-            except Exception:  # noqa: BLE001
-                pass
-
-        return info
-
-    @staticmethod
-    def _to_int(value: Any) -> int:
-        try:
-            return int(float(value or 0))
-        except (TypeError, ValueError):
-            return 0
-
-    # ------------------------------------------------------------------
-    # 文件操作
-    # ------------------------------------------------------------------
-
-    def list_files(self, parent_id: str = "0") -> List[Dict[str, Any]]:
-        """列出目录内容，返回 [{fid, name, is_dir, size, ...}]。"""
-        api_parent_id = parent_id if parent_id != "0" else self.root_folder_id
-        all_files: List[Dict[str, Any]] = []
-        page = 1
-        page_size = 200
-        while True:
-            resp = self._api_request(
-                "file_list",
-                "GET",
-                params={
-                    "pdir_fid": api_parent_id,
-                    "_page": page,
-                    "_size": page_size,
-                    "_fetch_total": 1,
-                    "fetch_all_file": "1",
-                    "fetch_risk_file_name": "1",
-                },
-            )
-            items = resp.get("data", {}).get("list", []) or []
-            for item in items:
-                if item.get("status") == 2:  # 已删除/回收站
-                    continue
-                all_files.append(
-                    {
-                        "fid": str(item.get("fid", "")),
-                        "name": item.get("file_name", ""),
-                        "is_dir": bool(item.get("dir")) or item.get("file_type") == 0,
-                        "size": int(item.get("size") or 0),
-                        "parent_id": str(item.get("pdir_fid") or ""),
-                    }
-                )
-            if len(items) < page_size:
-                break
-            page += 1
-        return all_files
-
-    def list_folders(self, parent_id: str = "0") -> List[Dict[str, Any]]:
-        return [f for f in self.list_files(parent_id) if f["is_dir"]]
-
-    def create_folder(self, parent_id: str, name: str) -> str:
-        api_parent_id = parent_id if parent_id != "0" else self.root_folder_id
-        resp = self._api_request(
-            "create_folder",
-            "POST",
-            json={
-                "parent_id": api_parent_id,
-                "name": name,
-                "dir_init_lock": False,
-                "dir_path": "",
-            },
-        )
-        return str(resp.get("data", {}).get("fid") or "")
-
-    def rename_file(self, file_id: str, new_name: str) -> None:
-        self._api_request("rename", "POST", json={"fid": file_id, "file_name": new_name.strip()})
-
-    def move_file(self, file_ids: List[str], target_parent_id: str) -> None:
-        self._api_request(
-            "move",
-            "POST",
-            json={
-                "action_type": 1,
-                "exclude_fids": [],
-                "filelist": [str(i) for i in file_ids],
-                "to_pdir_fid": target_parent_id,
-            },
-        )
-
-    def delete_file(self, file_ids: List[str]) -> None:
-        try:
-            self._api_request(
-                "trash",
-                "POST",
-                json={"filelist": [str(i) for i in file_ids], "action_type": 1},
-            )
-        except QuarkError as exc:
-            # 文件已不存在视为删除成功
-            if str(_ALREADY_DELETED_CODE) not in str(exc):
-                raise
-
-    def get_download_url(self, file_id: str) -> str:
-        resp = self._api_request("download", "POST", json={"fids": [file_id]})
-        items = resp.get("data") or []
-        if not items:
-            raise QuarkError("API 返回数据为空")
-        url = items[0].get("download_url")
-        if not url:
-            raise QuarkError("未找到下载链接")
-        return url
-
-    # ------------------------------------------------------------------
-    # 上传
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def _calc_hashes(local_path: str) -> Tuple[str, str]:
-        md5 = hashlib.md5()
-        sha1 = hashlib.sha1()
-        with open(local_path, "rb") as fp:
-            for chunk in iter(lambda: fp.read(1024 * 1024), b""):
-                md5.update(chunk)
-                sha1.update(chunk)
-        return md5.hexdigest(), sha1.hexdigest()
-
-    @staticmethod
-    def _build_object_url(upload_url: str, bucket: str, obj_key: str) -> str:
-        host = str(upload_url or "").strip()
-        if host.startswith("https://"):
-            host = host[8:]
-        elif host.startswith("http://"):
-            host = host[7:]
-        host = host.rstrip("/")
-        key = str(obj_key or "").lstrip("/")
-        return f"https://{bucket}.{host}/{key}"
-
-    def _request_upload_auth(self, auth_info: str, auth_meta: str, task_id: str) -> str:
-        resp = self._api_request(
-            "upload_auth",
-            "POST",
-            json={"auth_info": auth_info, "auth_meta": auth_meta, "task_id": task_id},
-        )
-        auth_key = str(resp.get("data", {}).get("auth_key") or "").strip()
-        if not auth_key:
-            raise QuarkError("夸克上传未返回 auth_key")
-        return auth_key
-
-    def upload(
+    def _request(
         self,
-        local_path: str,
-        parent_id: str = "0",
-        file_name: str = "",
-        conflict_policy: str = "overwrite",
-        progress_callback: Optional[Callable[[int, int, str], None]] = None,
+        method: str,
+        url: str,
+        params: Optional[Dict[str, Any]] = None,
+        json_data: Optional[Dict[str, Any]] = None,
+        headers: Optional[Dict[str, str]] = None,
+        base_url: Optional[str] = None,
+        timeout: int = 30,
     ) -> Dict[str, Any]:
-        """上传本地文件到夸克目录。conflict_policy: overwrite / skip / fail / rename。"""
-        target_name = os.path.basename((file_name or "").strip()) or os.path.basename(local_path)
-        if not target_name:
-            raise QuarkError("上传文件名不能为空")
-        if not local_path or not os.path.exists(local_path):
-            raise QuarkError("待上传文件不存在")
+        """
+        发送 HTTP 请求。
+        """
+        actual_base = (base_url or self.BASE_URL).rstrip("/")
+        full_url = f"{actual_base}/{url.lstrip('/')}"
 
-        file_size = os.path.getsize(local_path)
-        mime_type = _guess_mime_type(target_name)
-        file_md5, file_sha1 = self._calc_hashes(local_path)
+        request_params = self._build_params(params)
+        request_headers = self._build_headers(headers)
 
-        api_parent_id = parent_id if parent_id != "0" else self.root_folder_id
+        try:
+            if method.upper() == "GET":
+                response = self._session.get(
+                    full_url,
+                    params=request_params,
+                    headers=request_headers,
+                    timeout=timeout,
+                )
+            elif method.upper() == "POST":
+                response = self._session.post(
+                    full_url,
+                    params=request_params,
+                    json=json_data,
+                    headers=request_headers,
+                    timeout=timeout,
+                )
+            else:
+                response = self._session.request(
+                    method,
+                    full_url,
+                    params=request_params,
+                    json=json_data,
+                    headers=request_headers,
+                    timeout=timeout,
+                )
 
-        # 冲突处理
-        resolved_name = self._resolve_conflict(api_parent_id, target_name, conflict_policy)
-        if resolved_name is None:
-            return {"skipped": True, "file_name": target_name}
-        target_name = resolved_name
+            # 每次响应后刷新 Cookie（__pus/__puus 可能更新）
+            self._update_cookie_from_response(response)
 
-        if progress_callback:
-            progress_callback(0, file_size, "正在准备上传")
+            if response.status_code in (401, 403):
+                logger.warning(f"【夸克网盘】认证失败 ({response.status_code}): Cookie 可能已过期")
+                return {
+                    "status": response.status_code,
+                    "code": response.status_code,
+                    "message": "认证失败，Cookie 可能已过期",
+                    "data": {},
+                }
 
-        now_ms = int(time.time() * 1000)
-        pre_resp = self._api_request(
-            "upload_pre",
-            "POST",
-            json={
-                "ccp_hash_update": True,
-                "dir_name": "",
-                "file_name": target_name,
-                "format_type": mime_type,
-                "l_created_at": now_ms,
-                "l_updated_at": now_ms,
-                "pdir_fid": api_parent_id,
-                "size": file_size,
-            },
-        )
-        pre_data = pre_resp.get("data", {}) or {}
-        pre_metadata = pre_resp.get("metadata", {}) or {}
-        task_id = str(pre_data.get("task_id") or "").strip()
-        if not task_id:
-            raise QuarkError("夸克上传预处理未返回 task_id")
+            if response.status_code >= 400:
+                try:
+                    error_data = response.json()
+                    # 记录 404 等错误的详细信息（包含 path 字段）
+                    logger.warning(
+                        f"【夸克网盘】HTTP {response.status_code}: url={full_url}, "
+                        f"path={error_data.get('path', '')}, "
+                        f"error={error_data.get('error', '')}, "
+                        f"message={error_data.get('message', '')}"
+                    )
+                    return {
+                        "status": response.status_code,
+                        "code": response.status_code,
+                        "message": str(error_data.get("message", "")),
+                        "data": error_data,
+                    }
+                except Exception:
+                    return {
+                        "status": response.status_code,
+                        "code": response.status_code,
+                        "message": response.text[:500],
+                        "data": {},
+                    }
 
-        # 秒传：先上报 md5/sha1
-        hash_resp = self._api_request(
-            "update_hash",
-            "POST",
-            json={"md5": file_md5, "sha1": file_sha1, "task_id": task_id},
-        )
-        if (hash_resp.get("data", {}) or {}).get("finish"):
-            if progress_callback:
-                progress_callback(file_size, file_size, "秒传成功")
+            if not response.text:
+                return {"status": 200, "code": 0, "message": "ok", "data": {}}
+
+            result = response.json()
+
+            # 记录 Quark API 层面的非成功状态（便于排查）
+            if isinstance(result, dict):
+                api_status = result.get("status")
+                if api_status not in (200, "200", 2000000, "2000000", 0, "0", None):
+                    logger.warning(
+                        f"【夸克网盘】API 返回非成功状态: url={url}, "
+                        f"status={api_status}, code={result.get('code')}, "
+                        f"message={result.get('message', '')}"
+                    )
+
+            return result
+
+        except requests.exceptions.RequestException as err:
+            logger.error(f"【夸克网盘】请求失败: {url} - {err}")
             return {
-                "skipped": False,
-                "rapid_upload": True,
-                "file_id": str(hash_resp.get("data", {}).get("fid") or ""),
-                "file_name": target_name,
-                "size": file_size,
+                "status": -1,
+                "code": -1,
+                "message": str(err),
+                "data": {},
             }
 
-        obj_key = str(pre_data.get("obj_key") or "").strip()
-        upload_id = str(pre_data.get("upload_id") or "").strip()
-        bucket = str(pre_data.get("bucket") or "").strip()
-        upload_url = str(pre_data.get("upload_url") or "").strip()
-        auth_info = str(pre_data.get("auth_info") or "").strip()
-        callback = pre_data.get("callback") or {}
-        if not (bucket and obj_key and upload_id and upload_url):
-            raise QuarkError("夸克上传预处理缺少 bucket、obj_key、upload_id 或 upload_url")
+    # ==================== QR 登录 ====================
 
-        part_size = int(pre_metadata.get("part_size") or 0) or (16 * 1024 * 1024)
-        upload_nums = max(1, (file_size + part_size - 1) // part_size)
-        object_url = self._build_object_url(upload_url, bucket, obj_key)
-
-        etags: List[str] = []
-        oss_session = requests.Session()
-        try:
-            for part_number in range(1, upload_nums + 1):
-                offset = (part_number - 1) * part_size
-                current_size = min(part_size, file_size - offset)
-                if current_size <= 0:
-                    break
-
-                date_str = _oss_date()
-                auth_meta = (
-                    f"PUT\n\n{mime_type}\n{date_str}\n"
-                    f"x-oss-date:{date_str}\n"
-                    f"x-oss-user-agent:{OSS_USER_AGENT}\n"
-                    f"/{bucket}/{obj_key}?partNumber={part_number}&uploadId={upload_id}"
-                )
-                auth_key = self._request_upload_auth(auth_info, auth_meta, task_id)
-
-                with open(local_path, "rb") as fp:
-                    fp.seek(offset)
-                    part_data = fp.read(current_size)
-
-                resp = oss_session.put(
-                    object_url,
-                    params={"partNumber": str(part_number), "uploadId": upload_id},
-                    data=part_data,
-                    headers={
-                        "Authorization": auth_key,
-                        "Content-Length": str(current_size),
-                        "Content-Type": mime_type,
-                        "Referer": f"{REFERER}/",
-                        "x-oss-date": date_str,
-                        "x-oss-user-agent": OSS_USER_AGENT,
-                    },
-                    timeout=(60, None),
-                )
-                if resp.status_code != 200:
-                    body = resp.text
-                    if resp.status_code == 409 and "PartAlreadyExist" in body:
-                        m = re.search(r"<PartEtag>(.*?)</PartEtag>", body, re.IGNORECASE | re.DOTALL)
-                        etag = _normalize_etag(m.group(1) if m else "")
-                        if etag:
-                            etags.append(etag)
-                            continue
-                    raise QuarkError(f"夸克上传分片 {part_number} 失败: HTTP {resp.status_code}, {body}")
-
-                etag = _normalize_etag(resp.headers.get("ETag") or resp.headers.get("Etag") or "")
-                if not etag:
-                    raise QuarkError(f"夸克上传分片 {part_number} 未返回 ETag")
-                etags.append(etag)
-
-                if progress_callback:
-                    uploaded = min(file_size, part_number * part_size)
-                    progress_callback(uploaded, file_size, f"正在上传分片 {part_number}/{upload_nums}")
-
-            self._complete_upload(object_url, upload_id, bucket, obj_key, auth_info, callback, task_id, etags)
-            self._api_request("upload_finish", "POST", json={"obj_key": obj_key, "task_id": task_id})
-        finally:
-            oss_session.close()
-
-        if progress_callback:
-            progress_callback(file_size, file_size, "上传成功")
-        return {
-            "skipped": False,
-            "rapid_upload": False,
-            "file_id": str(pre_data.get("fid") or ""),
-            "file_name": target_name,
-            "size": file_size,
+    def get_qrcode(self) -> Optional[Dict[str, Any]]:
+        """
+        获取扫码登录二维码 token 和 URL。
+        """
+        request_id = str(uuid.uuid4())
+        params = {
+            "client_id": "532",
+            "v": "1.2",
+            "request_id": request_id,
         }
-
-    def _resolve_conflict(self, parent_id: str, file_name: str, policy: str) -> Optional[str]:
-        files = self.list_files(parent_id)
-        names = {f["name"] for f in files}
-        has_same = file_name in names
-        if not has_same:
-            return file_name
-
-        policy = (policy or "overwrite").strip().lower()
-        if policy == "skip":
-            return None
-        if policy == "fail":
-            raise QuarkError(f"目标目录中已存在同名文件 '{file_name}'")
-        if policy == "rename":
-            base, ext = os.path.splitext(file_name)
-            idx = 1
-            while f"{base} ({idx}){ext}" in names:
-                idx += 1
-            return f"{base} ({idx}){ext}"
-        # overwrite：删除同名文件后重传
-        same = [f for f in files if f["name"] == file_name and not f["is_dir"]]
-        if same:
-            self.delete_file([f["fid"] for f in same])
-        return file_name
-
-    def _complete_upload(
-        self,
-        object_url: str,
-        upload_id: str,
-        bucket: str,
-        obj_key: str,
-        auth_info: str,
-        callback: Dict[str, Any],
-        task_id: str,
-        etags: List[str],
-    ) -> None:
-        parts = ['<?xml version="1.0" encoding="UTF-8"?>', "<CompleteMultipartUpload>"]
-        for index, etag in enumerate(etags, start=1):
-            parts.append("<Part>")
-            parts.append(f"<PartNumber>{index}</PartNumber>")
-            parts.append(f"<ETag>{etag}</ETag>")
-            parts.append("</Part>")
-        parts.append("</CompleteMultipartUpload>")
-        body = "\n".join(parts)
-
-        content_md5 = base64.b64encode(hashlib.md5(body.encode("utf-8")).digest()).decode("utf-8")
-        callback_b64 = base64.b64encode(json.dumps(callback, ensure_ascii=False).encode("utf-8")).decode("utf-8")
-        date_str = _oss_date()
-        auth_meta = (
-            f"POST\n{content_md5}\napplication/xml\n{date_str}\n"
-            f"x-oss-callback:{callback_b64}\n"
-            f"x-oss-date:{date_str}\n"
-            f"x-oss-user-agent:{OSS_USER_AGENT}\n"
-            f"/{bucket}/{obj_key}?uploadId={upload_id}"
-        )
-        auth_key = self._request_upload_auth(auth_info, auth_meta, task_id)
-
-        resp = requests.post(
-            object_url,
-            params={"uploadId": upload_id},
-            data=body.encode("utf-8"),
-            headers={
-                "Authorization": auth_key,
-                "Content-MD5": content_md5,
-                "Content-Type": "application/xml",
-                "Referer": f"{REFERER}/",
-                "x-oss-callback": callback_b64,
-                "x-oss-date": date_str,
-                "x-oss-user-agent": OSS_USER_AGENT,
-            },
-            timeout=(60, None),
-        )
-        if resp.status_code != 200:
-            raise QuarkError(f"夸克完成分片上传失败: HTTP {resp.status_code}, {resp.text}")
-
-
-# ---------------------------------------------------------------------------
-# 扫码登录
-# ---------------------------------------------------------------------------
-
-class QuarkQrLogin:
-    """夸克 CAS 扫码登录（同步，进程内状态）。"""
-
-    def __init__(self):
-        self._states: Dict[str, Dict[str, Any]] = {}
-
-    def _gc(self) -> None:
-        now = time.time()
-        for sid in [s for s, st in self._states.items() if now - st["created_at"] > 360]:
-            self._states.pop(sid, None)
-
-    @staticmethod
-    def _make_qr_image(qr_url: str) -> str:
         try:
-            import qrcode
-            from qrcode.image.svg import SvgImage
-        except ImportError as exc:  # pragma: no cover
-            raise RuntimeError("缺少依赖 qrcode，请安装 'qrcode'") from exc
-        img = qrcode.make(qr_url, box_size=8, border=2, image_factory=SvgImage)
-        buf = io.BytesIO()
-        img.save(buf)
-        svg = buf.getvalue().decode("utf-8")
-        return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode()
+            response = self._session.get(
+                f"{self.QR_LOGIN_URL}/getTokenForQrcodeLogin",
+                params=params,
+                headers=self.DEFAULT_HEADERS,
+                timeout=30,
+            )
+            if response.status_code != 200:
+                logger.error(f"【夸克网盘】获取二维码失败: HTTP {response.status_code}")
+                return None
+            data = response.json()
+            if data.get("status") != 2000000:
+                logger.error(f"【夸克网盘】获取二维码失败: {data.get('message', '未知错误')}")
+                return None
 
-    @staticmethod
-    def _cookies_to_string(session: requests.Session) -> str:
-        grouped: Dict[str, str] = {}
-        for cookie in session.cookies:
-            if not cookie.name:
-                continue
-            if cookie.name in COOKIE_IGNORE_KEYS or cookie.name.startswith("_ga"):
-                continue
-            domain = (cookie.domain or "").lower()
-            if domain and "quark" not in domain:
-                continue
-            grouped[cookie.name] = cookie.value
-        return "; ".join(f"{k}={v}" for k, v in sorted(grouped.items()))
-
-    def start(self) -> Dict[str, Any]:
-        self._gc()
-        session = requests.Session()
-        session.headers.update(
-            {"User-Agent": QR_LOGIN_UA, "Accept": "application/json, text/plain, */*", "Referer": "https://pan.quark.cn/"}
-        )
-        state_id = uuid.uuid4().hex
-        try:
-            params = {"client_id": CLIENT_ID, "v": "1.2", "request_id": str(uuid.uuid4())}
-            resp = session.get(CAS_GET_TOKEN, params=params, timeout=10)
-            resp.raise_for_status()
-            data = resp.json()
-            if data.get("status") != CAS_STATUS_OK:
-                raise RuntimeError(f"获取二维码 token 失败：{data.get('message') or data.get('status')}")
-            token = (data.get("data") or {}).get("members", {}).get("token")
+            token = data.get("data", {}).get("members", {}).get("token", "")
             if not token:
-                raise RuntimeError("获取二维码 token 失败：响应里没有 token 字段")
+                logger.error("【夸克网盘】获取二维码失败: 响应中未找到 token")
+                return None
 
-            qr_url = (
-                f"{QR_BASE_URL}?token={token}&client_id={CLIENT_ID}&ssb=weblogin"
-                f"&uc_param_str=&uc_biz_str=S%3Acustom%7COPT%3ASAREA%400"
-                f"%7COPT%3AIMMERSIVE%401%7COPT%3ABACK_BTN_STYLE%400"
-            )
-            qr_png = self._make_qr_image(qr_url)
+            self._last_qr_token = token
+            self._qr_expires_at = time.time() + 300
 
-            self._states[state_id] = {
-                "token": token,
-                "session": session,
-                "created_at": time.time(),
-                "status": "waiting",
+            qr_url = self._build_qr_url(token)
+            return {
+                "qr_token": token,
+                "qr_url": qr_url,
+                "expires_in": 300,
             }
-            return {"state_id": state_id, "qr_image_base64": qr_png, "expires_in": QR_CODE_TIMEOUT_SEC}
-        except Exception:
-            session.close()
-            raise
-
-    def poll(self, state_id: str) -> Dict[str, Any]:
-        state = self._states.get(state_id)
-        if not state:
-            return {"status": "expired", "message": "扫码会话不存在或已过期"}
-        if state["status"] == "success":
-            return {"status": "success", "cookie": state["cookie"]}
-        if state["status"] == "failed":
-            return {"status": "failed", "message": state.get("message", "登录失败")}
-        if time.time() - state["created_at"] > QR_CODE_TIMEOUT_SEC:
-            state["status"] = "expired"
-            self._close(state)
-            return {"status": "expired", "message": "二维码已过期，请重新获取"}
-
-        session: requests.Session = state["session"]
-        try:
-            params = {"client_id": CLIENT_ID, "v": "1.2", "token": state["token"], "request_id": str(uuid.uuid4())}
-            resp = session.get(CAS_GET_TICKET, params=params, timeout=10)
-            resp.raise_for_status()
-            data = resp.json()
-        except Exception as exc:  # noqa: BLE001
-            return {"status": "waiting", "message": f"轮询异常：{exc}"}
-
-        status_code = data.get("status")
-        message = data.get("message", "")
-        service_ticket = (data.get("data") or {}).get("members", {}).get("service_ticket")
-
-        if status_code == CAS_STATUS_OK and service_ticket:
-            return self._finalize(state, service_ticket)
-        if status_code in CAS_STATUS_FAIL:
-            state["status"] = "failed"
-            state["message"] = message or "登录失败"
-            self._close(state)
-            return {"status": "failed", "message": state["message"]}
-        return {"status": "waiting"}
-
-    def _finalize(self, state: Dict[str, Any], service_ticket: str) -> Dict[str, Any]:
-        session: requests.Session = state["session"]
-        try:
-            resp = session.get(PAN_ACCOUNT_INFO, params={"st": service_ticket, "lw": "scan"}, timeout=10)
-            resp.raise_for_status()
-        except Exception as exc:  # noqa: BLE001
-            state["status"] = "failed"
-            state["message"] = f"获取登录 cookie 异常：{exc}"
-            self._close(state)
-            return {"status": "failed", "message": state["message"]}
-
-        self._bootstrap(session)
-        cookie_str = self._cookies_to_string(session)
-        if not cookie_str.strip():
-            state["status"] = "failed"
-            state["message"] = "登录完成但未收到 cookie，请重试"
-            self._close(state)
-            return {"status": "failed", "message": state["message"]}
-        state["cookie"] = cookie_str
-        state["status"] = "success"
-        self._close(state)
-        return {"status": "success", "cookie": cookie_str}
+        except Exception as err:
+            logger.error(f"【夸克网盘】获取二维码异常: {err}")
+            return None
 
     @staticmethod
-    def _bootstrap(session: requests.Session) -> None:
+    def _build_qr_url(token: str) -> str:
+        """
+        构造二维码 URL。
+        """
+        import urllib.parse
+        base_url = "https://su.quark.cn/4_eMHBJ"
+        params = {
+            "token": token,
+            "client_id": "532",
+            "ssb": "weblogin",
+            "uc_param_str": "",
+            "uc_biz_str": "S:custom|OPT:SAREA@0|OPT:IMMERSIVE@1|OPT:BACK_BTN_STYLE@0",
+        }
+        query_string = urllib.parse.urlencode(params)
+        return f"{base_url}?{query_string}"
+
+    def poll_qrcode(self, qr_token: str) -> Optional[Dict[str, Any]]:
+        """
+        轮询扫码登录状态。
+
+        Returns:
+            dict: 登录成功返回 {"success": True, "cookie": "..."}，等待中返回 {"waiting": True, "message": "..."}，失败返回 {"success": False, "message": "..."}
+        """
+        request_id = str(uuid.uuid4())
+        params = {
+            "client_id": "532",
+            "v": "1.2",
+            "token": qr_token,
+            "request_id": request_id,
+        }
         try:
-            session.get("https://pan.quark.cn/", timeout=20)
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            session.get(
-                f"{BASE_URL}{ENDPOINTS['file_list']}",
-                params={**DEFAULT_PARAMS, "pdir_fid": "0", "_page": 1, "_size": 1, "_fetch_total": 1},
-                timeout=20,
+            response = self._session.get(
+                f"{self.QR_LOGIN_URL}/getServiceTicketByQrcodeToken",
+                params=params,
+                headers=self.DEFAULT_HEADERS,
+                timeout=30,
             )
-        except Exception:  # noqa: BLE001
-            pass
+            if response.status_code != 200:
+                return {"waiting": True, "message": "等待扫码中..."}
 
-    @staticmethod
-    def _close(state: Dict[str, Any]) -> None:
-        session = state.get("session")
-        if session is not None:
+            data = response.json()
+            status = data.get("status")
+            message = data.get("message", "")
+
+            if status == 2000000 and message == "ok":
+                service_ticket = (
+                    data.get("data", {}).get("members", {}).get("service_ticket", "")
+                )
+                if service_ticket:
+                    cookie = self._get_cookies_from_service_ticket(service_ticket)
+                    if cookie:
+                        self._cookie = cookie
+                        if self._on_cookie_refresh:
+                            try:
+                                self._on_cookie_refresh(cookie)
+                            except Exception as err:
+                                logger.error(f"【夸克网盘】Cookie 保存回调失败: {err}")
+                        return {"success": True, "cookie": cookie, "message": "登录成功"}
+                return {"success": False, "message": "获取 service_ticket 失败"}
+
+            fail_statuses = [50004002, 50004003, 50004004]
+            if status in fail_statuses or any(
+                kw in message.lower() for kw in ["expired", "failed", "error", "timeout", "invalid"]
+            ):
+                return {"success": False, "message": f"登录失败: {message}"}
+
+            return {"waiting": True, "message": "等待扫码中..."}
+
+        except Exception as err:
+            logger.error(f"【夸克网盘】轮询登录状态异常: {err}")
+            return {"waiting": True, "message": "等待扫码中..."}
+
+    def _get_cookies_from_service_ticket(self, service_ticket: str) -> str:
+        """
+        使用 service_ticket 获取用户信息并提取 Cookie。
+        """
+        try:
+            response = self._session.get(
+                f"{self.ACCOUNT_URL}/info",
+                params={"st": service_ticket, "lw": "scan"},
+                headers=self.DEFAULT_HEADERS,
+                timeout=30,
+            )
+            cookies = []
+            for cookie in self._session.cookies:
+                if cookie.domain and "quark.cn" in cookie.domain:
+                    cookies.append(f"{cookie.name}={cookie.value}")
+            return "; ".join(cookies)
+        except Exception as err:
+            logger.error(f"【夸克网盘】获取 Cookie 失败: {err}")
+            return ""
+
+    # ==================== 用户信息 ====================
+
+    def get_user_info(self) -> Dict[str, Any]:
+        """
+        获取用户信息。
+
+        注意：account/info 端点位于 pan.quark.cn 域名下，
+        不属于 clouddrive API，不能使用 _request() 方法。
+        需要带 fr=pc 和 platform=pc 参数才能返回正确的 JSON 格式。
+        """
+        try:
+            # account/info 是 GET 请求，不需要 content-type: application/json
+            # QuarkPan 的 APILogin 也不设置 content-type
+            headers = self._build_headers()
+            headers.pop("content-type", None)
+            params = {
+                "fr": "pc",
+                "platform": "pc",
+            }
+            response = self._session.get(
+                f"{self.ACCOUNT_URL}/info",
+                params=params,
+                headers=headers,
+                timeout=30,
+            )
+            if response.status_code in (401, 403):
+                logger.warning(f"【夸克网盘】获取用户信息认证失败: HTTP {response.status_code}")
+                return {
+                    "status": 401,
+                    "code": 401,
+                    "message": "认证失败，Cookie 可能已过期",
+                    "data": {},
+                }
+            if response.status_code >= 400:
+                logger.error(f"【夸克网盘】获取用户信息失败: HTTP {response.status_code}, body={response.text[:300]}")
+                return {
+                    "status": response.status_code,
+                    "code": response.status_code,
+                    "message": f"HTTP {response.status_code}",
+                    "data": {},
+                }
+            if not response.text:
+                return {"status": 200, "code": 0, "message": "ok", "data": {}}
+
+            # 检查响应是否为 JSON（pan.quark.cn 可能返回 HTML）
+            content_type = response.headers.get("content-type", "")
+            if "text/html" in content_type:
+                logger.warning("【夸克网盘】account/info 返回 HTML 而非 JSON，Cookie 可能无效")
+                return {
+                    "status": 401,
+                    "code": 401,
+                    "message": "Cookie 可能已过期（返回 HTML 登录页）",
+                    "data": {},
+                }
+
+            result = response.json()
+            # Quark account API 使用 status=2000000 表示成功，归一化为 200
+            if isinstance(result, dict) and result.get("status") == 2000000:
+                result["status"] = 200
+            # 如果响应没有 status 字段，但包含 success/data，视为成功
+            if isinstance(result, dict) and "status" not in result:
+                if result.get("success") is True:
+                    result["status"] = 200
+                    result.setdefault("code", 0)
+                    result.setdefault("message", "ok")
+                elif result.get("success") is False:
+                    # success=false 表示请求失败，使用 code 作为 status
+                    result["status"] = result.get("code", 401)
+            return result
+        except Exception as err:
+            logger.error(f"【夸克网盘】获取用户信息异常: {err}")
+            return {"status": -1, "code": -1, "message": str(err), "data": {}}
+
+    def get_member_info(self) -> Dict[str, Any]:
+        """
+        获取会员与容量信息。
+
+        使用 pan.quark.cn/1/clouddrive/member 端点，
+        返回 total_capacity、use_capacity、member_type、identity 等信息。
+
+        注意：pan.quark.cn 域名的 GET 请求不能带 content-type: application/json，
+        且需要 platform=pc 参数，否则 API 会返回不完整数据（缺少 identity 数组）。
+        与 get_user_info() 保持一致的请求方式。
+        """
+        try:
+            # GET 请求不需要 content-type，移除它（与 get_user_info 保持一致）
+            headers = self._build_headers()
+            headers.pop("content-type", None)
+            params = self._build_params({"platform": "pc"})
+            url = f"{self.PAN_CLOUDDRIVE_URL}/member"
+            response = self._session.get(
+                url,
+                params=params,
+                headers=headers,
+                timeout=30,
+            )
+            if response.status_code in (401, 403):
+                logger.warning(f"【夸克网盘】获取会员信息认证失败: HTTP {response.status_code}")
+                return {
+                    "status": 401,
+                    "code": 401,
+                    "message": "认证失败，Cookie 可能已过期",
+                    "data": {},
+                }
+            if response.status_code >= 400:
+                logger.error(
+                    f"【夸克网盘】获取会员信息失败: HTTP {response.status_code}, "
+                    f"body={response.text[:300]}"
+                )
+                return {
+                    "status": response.status_code,
+                    "code": response.status_code,
+                    "message": f"HTTP {response.status_code}",
+                    "data": {},
+                }
+            if not response.text:
+                return {"status": 200, "code": 0, "message": "ok", "data": {}}
+
+            result = response.json()
+            return result
+        except Exception as err:
+            logger.error(f"【夸克网盘】获取会员信息异常: {err}")
+            return {"status": -1, "code": -1, "message": str(err), "data": {}}
+
+    def get_capacity(self) -> Dict[str, Any]:
+        """
+        获取存储空间信息。
+
+        优先使用 pan.quark.cn/1/clouddrive/member 端点（返回 capacity + member 信息），
+        如果失败则回退到 drive-pc.quark.cn/1/clouddrive/capacity。
+        """
+        # 方案1: 使用 member 端点（pan.quark.cn 域名，包含容量数据）
+        member_result = self.get_member_info()
+        if member_result.get("status") in (200, "200", 2000000, "2000000"):
+            # 将 member 响应包装为 capacity 格式
+            member_data = member_result.get("data", {})
+            if isinstance(member_data, dict) and (
+                member_data.get("total_capacity") is not None
+                or member_data.get("use_capacity") is not None
+            ):
+                return member_result
+
+        # 方案2: 回退到 capacity 端点（drive-pc.quark.cn 域名）
+        logger.info("【夸克网盘】member 端点未返回容量数据，回退到 capacity 端点")
+        result = self._request("GET", "capacity")
+        return result
+
+    # ==================== 文件操作 ====================
+
+    def get_file_list(
+        self,
+        pdir_fid: str = "0",
+        page: int = 1,
+        size: int = 50,
+        sort_field: str = "file_name",
+        sort_order: str = "asc",
+    ) -> Dict[str, Any]:
+        """
+        获取文件列表。
+        """
+        params = {
+            "pdir_fid": pdir_fid,
+            "_page": page,
+            "_size": size,
+            "_sort": f"{sort_field}:{sort_order}",
+        }
+        return self._request("GET", "file/sort", params=params)
+
+    def get_file_info(self, fid: str) -> Dict[str, Any]:
+        """
+        获取文件详情。
+
+        与 QuarkPan 保持一致：使用 GET 请求，fids 作为 query 参数传递。
+        """
+        return self._request("GET", "file", params={"fids": fid})
+
+    def create_folder(self, folder_name: str, parent_id: str = "0") -> Dict[str, Any]:
+        """
+        创建文件夹。
+        """
+        data = {
+            "pdir_fid": parent_id,
+            "file_name": folder_name,
+            "dir_init_lock": False,
+            "dir_path": "",
+        }
+        return self._request("POST", "file", json_data=data)
+
+    def delete_files(self, file_ids: List[str]) -> Dict[str, Any]:
+        """
+        删除文件/文件夹（移入回收站）。
+        """
+        data = {
+            "action_type": 2,
+            "filelist": file_ids,
+            "exclude_fids": [],
+        }
+        return self._request("POST", "file/delete", json_data=data)
+
+    def get_recycle_list(
+        self,
+        page: int = 1,
+        size: int = 50,
+        sort: str = "move_recycle_at:desc",
+        category: str = "",
+        file_type: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """
+        获取回收站文件列表。
+        """
+        params: Dict[str, Any] = {
+            "_page": page,
+            "_size": size,
+            "sort": sort,
+            "fetch_pdir_file_name": 1,
+        }
+        if category:
+            params["category"] = category
+        if file_type is not None:
+            params["file_type"] = file_type
+        return self._request("GET", "file/recycle/list", params=params)
+
+    def remove_files_from_recycle(self, record_ids: List[str]) -> Dict[str, Any]:
+        """
+        从回收站彻底删除文件。
+        """
+        if not record_ids:
+            return {"status": 200, "code": 0, "message": "ok", "data": {}}
+        data = {
+            "select_mode": 2,
+            "record_list": record_ids,
+        }
+        return self._request("POST", "file/recycle/remove", json_data=data)
+
+    def rename_file(self, fid: str, new_name: str) -> Dict[str, Any]:
+        """
+        重命名文件/文件夹。
+        """
+        data = {"fid": fid, "file_name": new_name}
+        return self._request("POST", "file/rename", json_data=data)
+
+    def move_files(
+        self, file_ids: List[str], target_folder_id: str
+    ) -> Dict[str, Any]:
+        """
+        移动文件到指定文件夹。
+        """
+        data = {
+            "action_type": 1,
+            "to_pdir_fid": target_folder_id,
+            "filelist": file_ids,
+            "exclude_fids": [],
+        }
+        return self._request("POST", "file/move", json_data=data)
+
+    def search_files(
+        self,
+        keyword: str,
+        page: int = 1,
+        size: int = 50,
+    ) -> Dict[str, Any]:
+        """
+        搜索文件。
+        """
+        params = {
+            "q": keyword,
+            "_page": page,
+            "_size": size,
+            "_fetch_total": 1,
+            "_sort": "file_type:desc,updated_at:desc",
+            "_is_hl": 1,
+        }
+        return self._request("GET", "file/search", params=params)
+
+    def get_download_url(self, file_id: str) -> Dict[str, Any]:
+        """
+        获取文件下载链接。
+
+        使用 drive-pc.quark.cn 域名（与 file/sort 等所有 API 一致），
+        避免跨域名导致的 CDN 鉴权 412。
+        参数只保留 pr=ucpro&fr=pc，与 v2 一致。
+        """
+        return self._request(
+            "POST",
+            "file/download",
+            json_data={"fids": [file_id]},
+            params={"pr": "ucpro", "fr": "pc"},
+        )
+
+    def get_download_urls(self, file_ids: List[str]) -> Dict[str, Any]:
+        """
+        批量获取文件下载链接。
+        """
+        data = {"fids": file_ids}
+        return self._request("POST", "file/download", json_data=data)
+
+    # ==================== 任务轮询 ====================
+
+    def get_task_status(self, task_id: str, retry_index: int = 0) -> Dict[str, Any]:
+        """
+        获取异步任务状态。
+        """
+        params = {"task_id": task_id, "retry_index": retry_index}
+        return self._request("GET", "task", params=params)
+
+    def wait_for_task(self, task_id: str, timeout: int = 60) -> Dict[str, Any]:
+        """
+        等待异步任务完成。
+        """
+        start_time = time.time()
+        retry_index = 0
+        max_retries = timeout
+
+        while retry_index < max_retries and time.time() - start_time < timeout:
             try:
-                session.close()
-            except Exception:  # noqa: BLE001
-                pass
-        state["session"] = None
+                task_response = self.get_task_status(task_id, retry_index)
+                if task_response.get("status") == 200:
+                    task_data = task_response.get("data", {})
+                    status = task_data.get("status")
+                    if status == 2:
+                        return task_response
+                    elif status == 3:
+                        return task_response
+                retry_index += 1
+                if retry_index < max_retries:
+                    time.sleep(1)
+            except Exception:
+                retry_index += 1
+                if retry_index < max_retries:
+                    time.sleep(1)
+
+        return {"status": -1, "code": -1, "message": "任务超时", "data": {}}
+
+    # ==================== 分享管理 ====================
+
+    def create_share(
+        self,
+        file_ids: List[str],
+        title: str = "",
+        expire_days: int = 0,
+        password: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        创建分享链接。
+        """
+        data = {
+            "fid_list": file_ids,
+            "title": title,
+            "url_type": 2 if password else 1,
+            "expired_type": 1 if expire_days == 0 else 2,
+        }
+        if expire_days > 0:
+            data["expired_at"] = int((time.time() + expire_days * 24 * 3600) * 1000)
+        if password:
+            data["passcode"] = password
+        return self._request("POST", "share", json_data=data)
+
+    def get_share_details(self, share_id: str) -> Dict[str, Any]:
+        """
+        获取分享详细信息（包含 share_url）。
+        """
+        return self._request(
+            "POST", "share/password", json_data={"share_id": share_id}
+        )
+
+    def get_my_shares(self, page: int = 1, size: int = 50) -> Dict[str, Any]:
+        """
+        获取我的分享列表。
+        """
+        params = {
+            "_page": page,
+            "_size": size,
+            "_order_field": "created_at",
+            "_order_type": "desc",
+            "_fetch_total": 1,
+            "_fetch_notify_follow": 1,
+        }
+        return self._request("GET", "share/mypage/detail", params=params)
+
+    def delete_share(self, share_id: str) -> Dict[str, Any]:
+        """
+        删除分享。
+        """
+        return self._request("POST", "share/delete", json_data={"share_id": share_id})
+
+    # ==================== 转存（已有） ====================
+
+    def get_share_token(self, share_url: str) -> Dict[str, Any]:
+        """
+        解析分享链接，提取分享 ID 和密码。
+        """
+        import re
+        patterns = [
+            r"https://pan\.quark\.cn/s/([a-zA-Z0-9]+).*?密码[：:]?\s*([a-zA-Z0-9]+)",
+            r"https://pan\.quark\.cn/s/([a-zA-Z0-9]+)",
+            r"quark://share/([a-zA-Z0-9]+)",
+        ]
+        for pattern in patterns:
+            match = re.search(pattern, share_url, re.IGNORECASE)
+            if match:
+                share_id = match.group(1)
+                password = match.group(2) if len(match.groups()) > 1 else None
+                if not password:
+                    for pw_pattern in [
+                        r"密码[：:]?\s*([a-zA-Z0-9]+)",
+                        r"提取码[：:]?\s*([a-zA-Z0-9]+)",
+                        r"code[：:]?\s*([a-zA-Z0-9]+)",
+                    ]:
+                        pw_match = re.search(pw_pattern, share_url, re.IGNORECASE)
+                        if pw_match:
+                            password = pw_match.group(1)
+                            break
+                return {"share_id": share_id, "password": password}
+        return {"share_id": "", "password": None}
+
+    def get_share_token(
+        self, share_id: str, password: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        获取分享访问令牌。
+        """
+        data = {
+            "pwd_id": share_id,
+            "passcode": password or "",
+            "support_visit_limit_private_share": True,
+        }
+        return self._request(
+            "POST", "share/sharepage/token", json_data=data, base_url=self.SHARE_BASE_URL
+        )
+
+    def get_share_info(
+        self, share_id: str, token: str, pdir_fid: str = "0", page: int = 1, size: int = 50
+    ) -> Dict[str, Any]:
+        """
+        获取分享详细信息。
+        """
+        params = {
+            "pwd_id": share_id,
+            "stoken": token,
+            "pdir_fid": pdir_fid,
+            "force": "0",
+            "_page": page,
+            "_size": size,
+            "_fetch_banner": "1",
+            "_fetch_share": "1",
+            "_fetch_total": "1",
+            "_sort": "file_type:asc,file_name:asc",
+        }
+        return self._request(
+            "GET", "share/sharepage/detail", params=params, base_url=self.SHARE_BASE_URL
+        )
+
+    def save_shared_files(
+        self,
+        share_id: str,
+        token: str,
+        file_ids: List[str],
+        target_folder_id: str = "0",
+        pdir_fid: str = "0",
+        save_all: bool = False,
+        wait_for_completion: bool = True,
+        timeout: int = 60,
+    ) -> Dict[str, Any]:
+        """
+        转存分享的文件。
+        """
+        data = {
+            "fid_list": file_ids,
+            "fid_token_list": [],
+            "to_pdir_fid": target_folder_id,
+            "pwd_id": share_id,
+            "stoken": token,
+            "pdir_fid": pdir_fid,
+            "pdir_save_all": save_all,
+            "exclude_fids": [],
+            "scene": "link",
+        }
+        response = self._request(
+            "POST", "share/sharepage/save", json_data=data, base_url=self.SHARE_BASE_URL
+        )
+        if response.get("status") == 200 and wait_for_completion:
+            task_id = response.get("data", {}).get("task_id")
+            if task_id:
+                task_result = self.wait_for_task(task_id, timeout)
+                response["task_result"] = task_result
+        return response
+
+    def parse_and_save(
+        self,
+        share_url: str,
+        target_folder_id: str = "0",
+        save_all: bool = True,
+        wait_for_completion: bool = True,
+        timeout: int = 60,
+    ) -> Dict[str, Any]:
+        """
+        一站式解析分享链接并转存（与 QuarkPan ShareService.parse_and_save 对齐）。
+        """
+        parsed = self.parse_share_url(share_url)
+        share_id = parsed.get("share_id")
+        password = parsed.get("password")
+        if not share_id:
+            return {
+                "status": 400,
+                "code": 400,
+                "message": "无法解析分享链接",
+                "data": {},
+            }
+
+        token_resp = self.get_share_token(share_id, password)
+        if not isinstance(token_resp, dict) or token_resp.get("status") != 200:
+            return {
+                "status": token_resp.get("status", 400),
+                "code": token_resp.get("code", 400),
+                "message": token_resp.get("message", "获取分享令牌失败"),
+                "data": {},
+            }
+        token = (token_resp.get("data") or {}).get("stoken", "")
+
+        share_info = self.get_share_info(share_id, token)
+        if not isinstance(share_info, dict) or share_info.get("status") != 200:
+            return {
+                "status": share_info.get("status", 400),
+                "code": share_info.get("code", 400),
+                "message": share_info.get("message", "获取分享信息失败"),
+                "data": {},
+            }
+        files = (share_info.get("data") or {}).get("list", [])
+        file_ids = [] if save_all else [str(f.get("fid")) for f in files if f.get("fid")]
+
+        result = self.save_shared_files(
+            share_id=share_id,
+            token=token,
+            file_ids=file_ids,
+            target_folder_id=target_folder_id,
+            pdir_fid="0",
+            save_all=save_all,
+            wait_for_completion=wait_for_completion,
+            timeout=timeout,
+        )
+        result["share_info"] = {
+            "share_id": share_id,
+            "file_count": len(files),
+            "files": files,
+        }
+        return result
+
+    # ==================== 上传 ====================
+
+    def pre_upload(
+        self,
+        file_name: str,
+        file_size: int,
+        parent_folder_id: str,
+        mime_type: str,
+    ) -> Dict[str, Any]:
+        """
+        预上传请求（获取 task_id 和上传参数）。
+        """
+        current_time = self._get_timestamp()
+        data = {
+            "ccp_hash_update": True,
+            "parallel_upload": True,
+            "pdir_fid": parent_folder_id,
+            "dir_name": "",
+            "size": file_size,
+            "file_name": file_name,
+            "format_type": mime_type,
+            "l_updated_at": current_time,
+            "l_created_at": current_time,
+        }
+        return self._request("POST", "file/upload/pre", json_data=data)
+
+    def update_file_hash(
+        self, task_id: str, md5_hash: str, sha1_hash: str
+    ) -> Dict[str, Any]:
+        """
+        更新文件哈希（秒传检测）。
+        """
+        data = {"task_id": task_id, "md5": md5_hash, "sha1": sha1_hash}
+        return self._request("POST", "file/update/hash", json_data=data)
+
+    def get_upload_auth(
+        self,
+        task_id: str,
+        auth_info: str,
+        auth_meta: str,
+    ) -> Dict[str, Any]:
+        """
+        获取上传授权。
+        """
+        data = {
+            "task_id": task_id,
+            "auth_info": auth_info,
+            "auth_meta": auth_meta,
+        }
+        return self._request("POST", "file/upload/auth", json_data=data)
+
+    def finish_upload(self, task_id: str, obj_key: str = "") -> Dict[str, Any]:
+        """
+        完成上传。
+        """
+        data = {"task_id": task_id}
+        if obj_key:
+            data["obj_key"] = obj_key
+        return self._request("POST", "file/upload/finish", json_data=data)
+
+    def get_folder_tree(
+        self, folder_id: str = "0", max_depth: int = 3
+    ) -> Dict[str, Any]:
+        """
+        获取目录树。
+        """
+        params = {"pdir_fid": folder_id, "max_depth": max_depth}
+        return self._request("GET", "file/tree", params=params)
+
+    def upload_part_to_oss(
+        self,
+        upload_url: str,
+        data: bytes,
+        headers: Dict[str, str],
+    ) -> Optional[str]:
+        """
+        上传分片到 OSS。
+        """
+        try:
+            response = requests.put(upload_url, data=data, headers=headers, timeout=300)
+            if response.status_code != 200:
+                logger.error(
+                    f"【夸克网盘】OSS 上传失败: {response.status_code} {response.text[:200]}"
+                )
+                return None
+            etag = response.headers.get("etag", "").strip('"')
+            return etag if etag else None
+        except Exception as err:
+            logger.error(f"【夸克网盘】OSS 上传异常: {err}")
+            return None
+
+    def post_complete_upload(
+        self,
+        upload_url: str,
+        xml_data: str,
+        headers: Dict[str, str],
+    ) -> bool:
+        """
+        POST 完成分片合并。
+        """
+        try:
+            response = requests.post(
+                upload_url, data=xml_data.encode("utf-8"), headers=headers, timeout=300
+            )
+            return response.status_code in (200, 203)
+        except Exception as err:
+            logger.error(f"【夸克网盘】OSS 合并异常: {err}")
+            return False
