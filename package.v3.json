@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "icon": "kkpan.png",
     "author": "TJ-xiong",
-    "level": 2,
+    "level": 1,
     "system_version": ">=3.0.0",
     "history": {
       "v1.0.0": "首次发布。"

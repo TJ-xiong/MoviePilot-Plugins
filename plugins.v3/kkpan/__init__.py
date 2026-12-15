@@ -50,7 +50,7 @@ class Kkpan(_PluginBase):
     author_url = "https://github.com/TJ-xiong/kkpan"
     plugin_config_prefix = "kkpan_"
     plugin_order = 50
-    auth_level = 2
+    auth_level = 1
 
     # 配置属性
     _enabled: bool = False
