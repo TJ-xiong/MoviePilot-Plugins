@@ -19,7 +19,7 @@ class TransferWebhook(_PluginBase):
     plugin_name = "整理完成Webhook"
     plugin_desc = "整理任务完成后，向指定 Webhook 发送通知。"
     plugin_icon = "webhook.png"
-    plugin_version = "1.0.0"
+    plugin_version = "1.0.1"
     plugin_author = "TJ-xiong"
     author_url = "https://github.com/TJ-xiong/MoviePilot-Plugins"
     plugin_config_prefix = "transferwebhook_"
@@ -102,6 +102,27 @@ class TransferWebhook(_PluginBase):
                             "text": '整理完成后发送 JSON：{"event": "...", "task": {"name": "..."}}',
                         },
                     },
+                    {
+                        "component": "VBtn",
+                        "props": {
+                            "color": "primary",
+                            "variant": "tonal",
+                            "block": True,
+                            "prepend-icon": "mdi-send",
+                        },
+                        "text": "发送测试 Webhook",
+                        "events": {
+                            "click": {
+                                "api": "plugin/TransferWebhook/test",
+                                "method": "get",
+                                "params": {
+                                    "webhook_url": "{{ fields['webhook_url'] }}",
+                                    "event_name": "{{ fields['event_name'] }}",
+                                    "task_name": "{{ fields['task_name'] }}",
+                                },
+                            }
+                        },
+                    },
                 ],
             }
         ], {
@@ -135,9 +156,9 @@ class TransferWebhook(_PluginBase):
             },
         ]
 
-    def api_test(self) -> Dict[str, Any]:
+    def api_test(self, webhook_url: str = "", event_name: str = "", task_name: str = "") -> Dict[str, Any]:
         try:
-            self._send_webhook()
+            self._send_webhook(url=webhook_url, event_name=event_name, task_name=task_name)
             return {"success": True, "message": "测试 Webhook 已发送"}
         except Exception as exc:  # noqa: BLE001
             return {"success": False, "message": str(exc)}
@@ -149,23 +170,33 @@ class TransferWebhook(_PluginBase):
             return
         self._send_webhook()
 
-    def _send_webhook(self) -> None:
-        if not self._webhook_url:
+    def _send_webhook(self, url: str = "", event_name: str = "", task_name: str = "") -> None:
+        url = (url or "").strip()
+        if not url or "{{" in url:
+            url = self._webhook_url
+        event_name = (event_name or "").strip()
+        if not event_name or "{{" in event_name:
+            event_name = self._event_name
+        task_name = (task_name or "").strip()
+        if not task_name or "{{" in task_name:
+            task_name = self._task_name
+
+        if not url:
             logger.warning("整理完成Webhook：未配置 Webhook 地址")
             if self._notify:
                 self.post_message(mtype=MessageType.Plugin, title="整理完成Webhook", text="未配置 Webhook 地址")
             return
 
-        body = {"event": self._event_name, "task": {"name": self._task_name}}
+        body = {"event": event_name, "task": {"name": task_name}}
         try:
             resp = requests.post(
-                self._webhook_url,
+                url,
                 json=body,
                 headers={"Content-Type": "application/json"},
                 timeout=10,
             )
             resp.raise_for_status()
-            logger.info(f"整理完成Webhook：发送成功 {self._webhook_url}")
+            logger.info(f"整理完成Webhook：发送成功 {url}")
             if self._notify:
                 self.post_message(mtype=MessageType.Plugin, title="整理完成Webhook", text="Webhook 发送成功")
         except Exception as exc:  # noqa: BLE001
