@@ -3,12 +3,13 @@
     "name": "夸克网盘",
     "description": "把夸克网盘注册为 MoviePilot 存储，支持文件管理、分享、缩略图与扫码登录。",
     "labels": "网盘,存储",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "icon": "kkpan.png",
     "author": "TJ-xiong",
     "level": 1,
     "system_version": ">=3.0.0",
     "history": {
+      "v1.0.3": "迁移到 MoviePilot-Plugins 仓库。",
       "v1.0.2": "仓库调整为多插件结构，整理目录与说明。",
       "v1.0.1": "修复前端联邦组件加载（改用与 MoviePilot 兼容的构建版本并更新缓存键）。",
       "v1.0.0": "复刻 VueQuarkDisk 存储能力，UI 采用 iOS Liquid Glass 风格。"

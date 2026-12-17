@@ -25,7 +25,7 @@
 MoviePilot V3 → 插件市场 → 添加插件仓库：
 
 ```text
-https://github.com/TJ-xiong/kkpan
+https://github.com/TJ-xiong/MoviePilot-Plugins
 ```
 
 然后在市场里搜索「夸克网盘」安装。
