@@ -1,25 +1,23 @@
-# kkpan - 夸克网盘同步
+# 夸克网盘（Kkpan）
 
-把 MoviePilot 下载/整理到本地的媒体文件，增量同步上传到夸克网盘。
+把夸克网盘注册为 MoviePilot 存储后端，支持完整文件管理。
+
+## 功能
+
+- 注册为 MoviePilot 存储（`StorageHelper` + `StorageOperSelection` 注入）
+- 文件管理：浏览、上传、下载、新建目录、重命名、移动、删除（含彻底删除）
+- 分享：创建、列表、删除、转存
+- 视频缩略图代理
+- 扫码登录 / 退出登录 + Cookie 保活
+- iOS Liquid Glass 毛玻璃风格前端
 
 ## 配置
 
-- `enabled`：启用插件
-- `cookie`：夸克 Cookie（或扫码登录自动写入）
-- `root_folder_id`：根目录 ID，默认 `0`
-- `target_folder_id`：上传目标目录 ID，默认 `0`
-- `watch_dirs`：本地监控目录，每行一个绝对路径
-- `upload_on_transfer`：入库完成后上传
-- `upload_on_download`：下载完成后扫描上传
-- `cron`：定时扫描表达式，默认 `0 * * * *`
-- `conflict_policy`：同名文件处理（overwrite / skip / rename / fail）
-- `notify`：完成后发送通知
+- 启用插件
+- 彻底删除（先普通删除，再到回收站二次删除）
+- 分页大小、排序字段、排序方向
+- Cookie（扫码登录后自动写入）
 
-## 扫码登录 API
+## 说明
 
-- `POST /api/v1/plugin/Kkpan/qrcode` → 返回 `state_id` 与 `qr_image_base64`
-- `GET /api/v1/plugin/Kkpan/qrcode/poll?state_id=xxx` → 轮询结果，成功后自动保存 Cookie
-
-## 目录浏览 API
-
-- `GET /api/v1/plugin/Kkpan/folders?parent_id=0` → 返回子目录列表，用于选择目标目录
+夸克网盘接口实现复刻自 [xijin285/MoviePilot-Plugins](https://github.com/xijin285/MoviePilot-Plugins) 的 VueQuarkDisk，仅限个人非商业使用。
