@@ -20,7 +20,7 @@ class TransferWebhook(_PluginBase):
     plugin_name = "整理完成Webhook"
     plugin_desc = "整理任务完成后，向指定 Webhook 发送通知。"
     plugin_icon = "webhook.png"
-    plugin_version = "1.0.2"
+    plugin_version = "1.0.3"
     plugin_author = "TJ-xiong"
     author_url = "https://github.com/TJ-xiong/MoviePilot-Plugins"
     plugin_config_prefix = "transferwebhook_"
@@ -65,6 +65,10 @@ class TransferWebhook(_PluginBase):
 
     def get_api(self) -> List[Dict[str, Any]]:
         return []
+
+    def stop_service(self) -> None:
+        """退出插件时的清理。"""
+        pass
 
     @eventmanager.register(EventType.TransferComplete)
     def on_transfer_complete(self, event: Event) -> None:
