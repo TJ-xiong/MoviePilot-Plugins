@@ -1,6 +1,7 @@
 """整理完成 Webhook 通知插件。
 
 监听 MoviePilot 的整理完成（TransferComplete）事件，向指定 Webhook 发送 JSON 通知。
+前端配置页提供「发送测试 Webhook」按钮，直接向填写的 Webhook 地址发送。
 """
 
 from typing import Any, Dict, List, Optional
@@ -19,7 +20,7 @@ class TransferWebhook(_PluginBase):
     plugin_name = "整理完成Webhook"
     plugin_desc = "整理任务完成后，向指定 Webhook 发送通知。"
     plugin_icon = "webhook.png"
-    plugin_version = "1.0.1"
+    plugin_version = "1.0.2"
     plugin_author = "TJ-xiong"
     author_url = "https://github.com/TJ-xiong/MoviePilot-Plugins"
     plugin_config_prefix = "transferwebhook_"
@@ -43,89 +44,14 @@ class TransferWebhook(_PluginBase):
     def get_state(self) -> bool:
         return self._enabled
 
-    def get_form(self) -> tuple[Optional[List[Dict[str, Any]]], Dict[str, Any]]:
-        return [
-            {
-                "component": "VForm",
-                "content": [
-                    {
-                        "component": "VRow",
-                        "content": [
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 6},
-                                "content": [
-                                    {"component": "VSwitch", "props": {"model": "enabled", "label": "启用插件"}},
-                                ],
-                            },
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 6},
-                                "content": [
-                                    {"component": "VSwitch", "props": {"model": "notify", "label": "发送结果站内通知"}},
-                                ],
-                            },
-                        ],
-                    },
-                    {
-                        "component": "VTextField",
-                        "props": {
-                            "model": "webhook_url",
-                            "label": "Webhook 地址",
-                            "placeholder": "http://127.0.0.1:8024/webhook/9dfb5769ad483e83",
-                        },
-                    },
-                    {
-                        "component": "VRow",
-                        "content": [
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 6},
-                                "content": [
-                                    {"component": "VTextField", "props": {"model": "event_name", "label": "event", "placeholder": "a_task"}},
-                                ],
-                            },
-                            {
-                                "component": "VCol",
-                                "props": {"cols": 12, "md": 6},
-                                "content": [
-                                    {"component": "VTextField", "props": {"model": "task_name", "label": "task.name", "placeholder": "movie_task"}},
-                                ],
-                            },
-                        ],
-                    },
-                    {
-                        "component": "VAlert",
-                        "props": {
-                            "type": "info",
-                            "variant": "tonal",
-                            "text": '整理完成后发送 JSON：{"event": "...", "task": {"name": "..."}}',
-                        },
-                    },
-                    {
-                        "component": "VBtn",
-                        "props": {
-                            "color": "primary",
-                            "variant": "tonal",
-                            "block": True,
-                            "prepend-icon": "mdi-send",
-                        },
-                        "text": "发送测试 Webhook",
-                        "events": {
-                            "click": {
-                                "api": "plugin/TransferWebhook/test",
-                                "method": "get",
-                                "params": {
-                                    "webhook_url": "{{ fields['webhook_url'] }}",
-                                    "event_name": "{{ fields['event_name'] }}",
-                                    "task_name": "{{ fields['task_name'] }}",
-                                },
-                            }
-                        },
-                    },
-                ],
-            }
-        ], {
+    @staticmethod
+    def get_render_mode() -> tuple[str, Optional[str]]:
+        """使用 Vue 联邦前端渲染配置页与详情页。"""
+        return "vue", "dist/assets"
+
+    def get_form(self) -> tuple[None, Dict[str, Any]]:
+        # Vue 模式下由 dist/assets 提供的 Config 组件渲染配置页
+        return None, {
             "enabled": False,
             "notify": True,
             "webhook_url": "",
@@ -134,34 +60,11 @@ class TransferWebhook(_PluginBase):
         }
 
     def get_page(self) -> Optional[List[Dict[str, Any]]]:
-        return [
-            {
-                "component": "VAlert",
-                "props": {
-                    "type": "info",
-                    "variant": "tonal",
-                    "text": "监听「整理完成」事件，向配置的 Webhook 发送通知。可在配置页点击保存后，用 API POST /api/v1/plugin/TransferWebhook/test 发送测试。",
-                },
-            }
-        ]
+        # Vue 模式下由 dist/assets 提供的 Page 组件渲染详情页
+        return []
 
     def get_api(self) -> List[Dict[str, Any]]:
-        return [
-            {
-                "path": "/test",
-                "endpoint": self.api_test,
-                "methods": ["POST"],
-                "auth": "bear",
-                "summary": "发送测试 Webhook",
-            },
-        ]
-
-    def api_test(self, webhook_url: str = "", event_name: str = "", task_name: str = "") -> Dict[str, Any]:
-        try:
-            self._send_webhook(url=webhook_url, event_name=event_name, task_name=task_name)
-            return {"success": True, "message": "测试 Webhook 已发送"}
-        except Exception as exc:  # noqa: BLE001
-            return {"success": False, "message": str(exc)}
+        return []
 
     @eventmanager.register(EventType.TransferComplete)
     def on_transfer_complete(self, event: Event) -> None:
@@ -171,16 +74,9 @@ class TransferWebhook(_PluginBase):
         self._send_webhook()
 
     def _send_webhook(self, url: str = "", event_name: str = "", task_name: str = "") -> None:
-        url = (url or "").strip()
-        if not url or "{{" in url:
-            url = self._webhook_url
-        event_name = (event_name or "").strip()
-        if not event_name or "{{" in event_name:
-            event_name = self._event_name
-        task_name = (task_name or "").strip()
-        if not task_name or "{{" in task_name:
-            task_name = self._task_name
-
+        url = (url or self._webhook_url).strip()
+        event_name = (event_name or self._event_name).strip() or "a_task"
+        task_name = (task_name or self._task_name).strip() or "movie_task"
         if not url:
             logger.warning("整理完成Webhook：未配置 Webhook 地址")
             if self._notify:
@@ -189,12 +85,7 @@ class TransferWebhook(_PluginBase):
 
         body = {"event": event_name, "task": {"name": task_name}}
         try:
-            resp = requests.post(
-                url,
-                json=body,
-                headers={"Content-Type": "application/json"},
-                timeout=10,
-            )
+            resp = requests.post(url, json=body, headers={"Content-Type": "application/json"}, timeout=10)
             resp.raise_for_status()
             logger.info(f"整理完成Webhook：发送成功 {url}")
             if self._notify:
