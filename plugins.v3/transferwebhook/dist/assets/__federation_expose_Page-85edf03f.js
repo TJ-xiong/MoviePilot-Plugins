@@ -63,7 +63,7 @@ return (_ctx, _cache) => {
             variant: "tonal"
           }, {
             default: _withCtx(() => [...(_cache[3] || (_cache[3] = [
-              _createTextVNode(" 监听「整理完成」事件，向配置的 Webhook 发送通知。请在「设置」页填写 Webhook 地址，并用「发送测试 Webhook」按钮验证。 ", -1)
+              _createTextVNode(" 监听广播事件（整理、下载、订阅、站点等，可在「设置」页多选），命中后向配置的 Webhook 发送 JSON 请求体。请在「设置」页填写 Webhook 地址、请求体 JSON，并勾选要监听的事件，用「发送测试 Webhook」按钮验证。 ", -1)
             ]))]),
             _: 1
           })

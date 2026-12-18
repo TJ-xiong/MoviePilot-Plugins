@@ -13,6 +13,9 @@ node_modules/
 .vscode/
 *.swp
 
+# AI 工具本地配置
+.claude/
+
 # OS
 Thumbs.db
 .DS_Store

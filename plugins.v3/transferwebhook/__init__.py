@@ -1,9 +1,10 @@
-"""整理完成 Webhook 通知插件。
+"""Webhook 通知插件。
 
-监听 MoviePilot 的整理完成（TransferComplete）事件，向指定 Webhook 发送 JSON 通知。
-前端配置页提供「发送测试 Webhook」按钮，直接向填写的 Webhook 地址发送。
+监听 MoviePilot 的广播事件（可多选），向指定 Webhook 发送 JSON 请求体。
+前端配置页提供「发送测试 Webhook」按钮，直接向填写的 Webhook 地址发送请求体。
 """
 
+import json
 from typing import Any, Dict, List, Optional
 
 import requests
@@ -15,12 +16,12 @@ from app.sdk.plugin import _PluginBase
 
 
 class TransferWebhook(_PluginBase):
-    """整理完成后调用 Webhook。"""
+    """监听广播事件并调用 Webhook。"""
 
     plugin_name = "整理完成Webhook"
-    plugin_desc = "整理任务完成后，向指定 Webhook 发送通知。"
+    plugin_desc = "监听广播事件，向指定 Webhook 发送 JSON 通知。"
     plugin_icon = "webhook.png"
-    plugin_version = "1.0.3"
+    plugin_version = "1.1.0"
     plugin_author = "TJ-xiong"
     author_url = "https://github.com/TJ-xiong/MoviePilot-Plugins"
     plugin_config_prefix = "transferwebhook_"
@@ -28,18 +29,28 @@ class TransferWebhook(_PluginBase):
     auth_level = 1
 
     _enabled: bool = False
-    _webhook_url: str = ""
-    _event_name: str = "a_task"
-    _task_name: str = "movie_task"
     _notify: bool = True
+    _webhook_url: str = ""
+    _request_body: str = ""
+    _events: set = set()
 
     def init_plugin(self, config: Optional[Dict[str, Any]] = None) -> None:
         config = config or {}
         self._enabled = bool(config.get("enabled"))
-        self._webhook_url = str(config.get("webhook_url") or "").strip()
-        self._event_name = str(config.get("event_name") or "a_task").strip() or "a_task"
-        self._task_name = str(config.get("task_name") or "movie_task").strip() or "movie_task"
         self._notify = bool(config.get("notify", True))
+        self._webhook_url = str(config.get("webhook_url") or "").strip()
+        self._request_body = str(config.get("request_body") or "").strip()
+        self._events = self._parse_events(config.get("events"))
+
+    @staticmethod
+    def _parse_events(value: Any) -> set:
+        """将配置的事件列表规整为合法的 EventType 字符串集合。"""
+        valid = {e.value for e in EventType}
+        if value is None:
+            return {"transfer.complete"}
+        if isinstance(value, str):
+            value = [value]
+        return {str(v) for v in value if str(v) in valid}
 
     def get_state(self) -> bool:
         return self._enabled
@@ -55,8 +66,8 @@ class TransferWebhook(_PluginBase):
             "enabled": False,
             "notify": True,
             "webhook_url": "",
-            "event_name": "a_task",
-            "task_name": "movie_task",
+            "request_body": '{"event": "a_task", "task": {"name": "movie_task"}}',
+            "events": ["transfer.complete"],
         }
 
     def get_page(self) -> Optional[List[Dict[str, Any]]]:
@@ -70,26 +81,38 @@ class TransferWebhook(_PluginBase):
         """退出插件时的清理。"""
         pass
 
-    @eventmanager.register(EventType.TransferComplete)
-    def on_transfer_complete(self, event: Event) -> None:
-        """整理完成事件：发送 Webhook。"""
+    @eventmanager.register(EventType)
+    def on_broadcast_event(self, event: Event) -> None:
+        """广播事件：命中订阅的事件时发送 Webhook。"""
         if not self._enabled:
+            return
+        if event.event_type.value not in self._events:
             return
         self._send_webhook()
 
-    def _send_webhook(self, url: str = "", event_name: str = "", task_name: str = "") -> None:
+    def _send_webhook(self, url: str = "", body: str = "") -> None:
         url = (url or self._webhook_url).strip()
-        event_name = (event_name or self._event_name).strip() or "a_task"
-        task_name = (task_name or self._task_name).strip() or "movie_task"
+        body = (body or self._request_body).strip()
         if not url:
             logger.warning("整理完成Webhook：未配置 Webhook 地址")
             if self._notify:
                 self.post_message(mtype=MessageType.Plugin, title="整理完成Webhook", text="未配置 Webhook 地址")
             return
 
-        body = {"event": event_name, "task": {"name": task_name}}
+        if not body:
+            payload: Any = {}
+        else:
+            try:
+                payload = json.loads(body)
+            except (TypeError, ValueError) as exc:
+                logger.error(f"整理完成Webhook：请求体不是合法 JSON：{exc}")
+                if self._notify:
+                    self.post_message(mtype=MessageType.Plugin, title="整理完成Webhook",
+                                      text=f"请求体不是合法 JSON：{exc}")
+                return
+
         try:
-            resp = requests.post(url, json=body, headers={"Content-Type": "application/json"}, timeout=10)
+            resp = requests.post(url, json=payload, headers={"Content-Type": "application/json"}, timeout=10)
             resp.raise_for_status()
             logger.info(f"整理完成Webhook：发送成功 {url}")
             if self._notify:
