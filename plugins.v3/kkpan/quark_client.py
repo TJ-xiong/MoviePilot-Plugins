@@ -13,6 +13,56 @@ import requests
 from app.log import logger
 
 
+class _ProgressReader:
+    """Wrap in-memory data and report bytes consumed by requests."""
+
+    def __init__(self, data: bytes, progress_callback: Callable[[int, int], None]):
+        self._data = data
+        self._length = len(data)
+        self._position = 0
+        self._progress_callback = progress_callback
+        self._reported_position = 0
+        self._report_interval = max(256 * 1024, (self._length + 99) // 100)
+
+    def __len__(self) -> int:
+        return self._length
+
+    def tell(self) -> int:
+        return self._position
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        if whence == 0:
+            position = offset
+        elif whence == 1:
+            position = self._position + offset
+        elif whence == 2:
+            position = self._length + offset
+        else:
+            raise ValueError(f"Invalid whence value: {whence}")
+        if position < 0:
+            raise ValueError("Negative seek position")
+        self._position = min(position, self._length)
+        return self._position
+
+    def read(self, size: int = -1) -> bytes:
+        if self._position >= self._length:
+            return b""
+        end = (
+            self._length
+            if size is None or size < 0
+            else min(self._position + size, self._length)
+        )
+        chunk = self._data[self._position : end]
+        self._position = end
+        if (
+            self._position - self._reported_position >= self._report_interval
+            or self._position == self._length
+        ):
+            self._progress_callback(self._position, self._length)
+            self._reported_position = self._position
+        return chunk
+
+
 class QuarkClient:
     """
     夸克网盘 HTTP 客户端（Cookie 认证）。
@@ -997,12 +1047,20 @@ class QuarkClient:
         upload_url: str,
         data: bytes,
         headers: Dict[str, str],
+        progress_callback: Optional[Callable[[int, int], None]] = None,
     ) -> Optional[str]:
         """
         上传分片到 OSS。
         """
         try:
-            response = requests.put(upload_url, data=data, headers=headers, timeout=300)
+            request_data = (
+                _ProgressReader(data, progress_callback)
+                if progress_callback
+                else data
+            )
+            response = requests.put(
+                upload_url, data=request_data, headers=headers, timeout=300
+            )
             if response.status_code != 200:
                 logger.error(
                     f"【夸克网盘】OSS 上传失败: {response.status_code} {response.text[:200]}"

@@ -6,6 +6,7 @@
 
 - 注册为 MoviePilot 存储（`StorageHelper` + `StorageOperSelection` 注入）
 - 文件管理：浏览、上传、下载、新建目录、重命名、移动、删除（含彻底删除）
+- 上传进度：按 OSS 分片实际发送量同步 MoviePilot 存储传输进度
 - 分享：创建、列表、删除、转存
 - 视频缩略图代理
 - 扫码登录 / 退出登录 + Cookie 保活

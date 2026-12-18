@@ -979,16 +979,31 @@ class QuarkApi:
             headers["authorization"] = auth_key
 
         # 2. 上传文件到 OSS
-        progress_callback(50)
+        last_reported_progress = 30
+
+        def report_upload_progress(bytes_sent: int, total_bytes: int) -> None:
+            nonlocal last_reported_progress
+            current_progress = 30 + int(
+                50 * bytes_sent / max(total_bytes, 1)
+            )
+            if current_progress > last_reported_progress:
+                progress_callback(current_progress)
+                last_reported_progress = current_progress
+
         with open(file_path, "rb") as f:
             file_data = f.read()
-        etag = self.client.upload_part_to_oss(upload_url, file_data, headers)
+        etag = self.client.upload_part_to_oss(
+            upload_url,
+            file_data,
+            headers,
+            progress_callback=report_upload_progress,
+        )
         if not etag:
             logger.error("【夸克网盘】单分片上传失败：未获取到 ETag")
             return False
 
         # 3. POST 完成合并
-        progress_callback(70)
+        progress_callback(80)
         xml_data = (
             f'<?xml version="1.0" encoding="UTF-8"?>\n'
             f"<CompleteMultipartUpload>\n<Part>\n<PartNumber>1</PartNumber>\n"
@@ -1069,8 +1084,20 @@ class QuarkApi:
             part_num += 1
 
         uploaded_parts = []
-        base_progress = 35
-        progress_per_part = 45 / max(len(parts), 1)
+        base_progress = 30
+        progress_per_part = 50 / max(len(parts), 1)
+        uploaded_bytes = 0
+        last_reported_progress = base_progress
+
+        def report_total_progress(bytes_in_current_part: int) -> None:
+            nonlocal last_reported_progress
+            total_sent = min(file_size, uploaded_bytes + bytes_in_current_part)
+            current_progress = base_progress + int(
+                50 * total_sent / max(file_size, 1)
+            )
+            if current_progress > last_reported_progress:
+                progress_callback(current_progress)
+                last_reported_progress = current_progress
 
         # 上传前一次性预计算所有分片的 x-oss-hash-ctx（单遍流式扫描，秒级完成；
         # OpenSSL 不可用时返回空表，循环内自动回落原逐分片慢速计算）
@@ -1078,7 +1105,16 @@ class QuarkApi:
 
         for i, (part_number, part_size) in enumerate(parts):
             current_progress = base_progress + int(i * progress_per_part)
-            progress_callback(current_progress)
+            if current_progress > last_reported_progress:
+                progress_callback(current_progress)
+                last_reported_progress = current_progress
+
+            part_high_water = 0
+
+            def report_part_progress(bytes_sent: int, _total_bytes: int) -> None:
+                nonlocal part_high_water
+                part_high_water = max(part_high_water, bytes_sent)
+                report_total_progress(part_high_water)
 
             max_retries = 3
             retry_count = 0
@@ -1138,11 +1174,18 @@ class QuarkApi:
                         f.seek(offset)
                         part_data = f.read(part_size)
 
-                    etag = self.client.upload_part_to_oss(upload_url, part_data, headers)
+                    etag = self.client.upload_part_to_oss(
+                        upload_url,
+                        part_data,
+                        headers,
+                        progress_callback=report_part_progress,
+                    )
                     if not etag:
                         raise Exception(f"分片 {part_number} 上传失败：未获取到 ETag")
 
                     uploaded_parts.append((part_number, etag))
+                    uploaded_bytes += part_size
+                    report_total_progress(part_size)
                     break
                 except Exception as e:
                     retry_count += 1

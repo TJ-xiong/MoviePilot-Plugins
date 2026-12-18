@@ -4,7 +4,8 @@
 
 | 插件 | 目录 | 说明 |
 | --- | --- | --- |
-| 夸克网盘（Kkpan） | [`plugins.v3/kkpan`](plugins.v3/kkpan) | 把夸克网盘注册为 MoviePilot 存储，支持文件管理、分享、缩略图与扫码登录 |
+| 夸克网盘（Kkpan） | [`plugins.v3/kkpan`](plugins.v3/kkpan) | 把夸克网盘注册为 MoviePilot 存储，支持文件管理、分享、缩略图、扫码登录与上传进度 |
+| 整理完成 Webhook（TransferWebhook） | [`plugins.v3/transferwebhook`](plugins.v3/transferwebhook) | 监听 MoviePilot 广播事件，并按所选事件向指定 Webhook 发送 JSON 通知 |
 
 ## 目录结构
 
@@ -14,7 +15,8 @@
 ├── package.v2.json      # V2 索引（当前为空）
 ├── package.json         # 默认/V1 索引（当前为空）
 ├── plugins.v3/          # V3 插件源码目录
-│   └── kkpan/           # 每个插件一个目录，目录名 = 插件类名小写
+│   ├── kkpan/           # 夸克网盘存储插件
+│   └── transferwebhook/  # 整理完成 Webhook 通知插件
 ├── icons/               # 插件图标
 ├── LICENSE
 └── README.md

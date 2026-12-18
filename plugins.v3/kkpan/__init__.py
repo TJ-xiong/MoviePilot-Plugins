@@ -32,11 +32,11 @@ class Kkpan(_PluginBase):
     # 插件名称
     plugin_name = "夸克网盘"
     # 插件描述
-    plugin_desc = "把夸克网盘注册为 MoviePilot 存储，支持文件管理、分享与扫码登录。"
+    plugin_desc = "把夸克网盘注册为 MoviePilot 存储，支持文件管理、分享、缩略图、扫码登录与上传进度。"
     # 插件图标
     plugin_icon = "kkpan.png"
     # 插件版本
-    plugin_version = "1.0.3"
+    plugin_version = "1.0.4"
     # 插件作者
     plugin_author = "TJ-xiong"
     # 作者主页
