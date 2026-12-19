@@ -21,7 +21,7 @@ class TransferWebhook(_PluginBase):
     plugin_name = "整理完成Webhook"
     plugin_desc = "监听广播事件，向指定 Webhook 发送 JSON 通知。"
     plugin_icon = "webhook.png"
-    plugin_version = "1.1.0"
+    plugin_version = "1.1.1"
     plugin_author = "TJ-xiong"
     author_url = "https://github.com/TJ-xiong/MoviePilot-Plugins"
     plugin_config_prefix = "transferwebhook_"
@@ -89,6 +89,10 @@ class TransferWebhook(_PluginBase):
         if event.event_type.value not in self._events:
             return
         self._send_webhook()
+
+    def on_transfer_complete(self, event: Event) -> None:
+        """兼容历史事件处理器标识，避免新版通用处理器重复发送通知。"""
+        del event
 
     def _send_webhook(self, url: str = "", body: str = "") -> None:
         url = (url or self._webhook_url).strip()
