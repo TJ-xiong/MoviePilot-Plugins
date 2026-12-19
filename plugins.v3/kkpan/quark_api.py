@@ -1257,19 +1257,30 @@ class QuarkApi:
         target_dir: schemas.FileItem,
         local_path: Path,
         new_name: Optional[str] = None,
+        task_progress_callback: Optional[Callable] = None,
     ) -> Optional[schemas.FileItem]:
         """
         上传本地文件到目标目录。
         """
         if local_path.is_dir():
-            return self.upload_folder(target_dir, local_path, new_name)
+            return self.upload_folder(
+                target_dir,
+                local_path,
+                new_name,
+                task_progress_callback=task_progress_callback,
+            )
 
         target_name = new_name or local_path.name
         target_path = Path(target_dir.path) / target_name
         parent_id = target_dir.fileid or self._path_to_id(target_dir.path)
 
         try:
-            progress_callback = transfer_process(local_path.as_posix())
+            transfer_progress_callback = transfer_process(local_path.as_posix())
+
+            def report_progress(progress: int) -> None:
+                transfer_progress_callback(progress)
+                self._report_task_progress(task_progress_callback, progress)
+
             file_size = local_path.stat().st_size
 
             mime_type, _ = mimetypes.guess_type(str(local_path))
@@ -1280,7 +1291,7 @@ class QuarkApi:
             md5_hash, sha1_hash = self._calculate_file_hashes(local_path)
 
             # 步骤1: 预上传请求
-            progress_callback(10)
+            report_progress(10)
             pre_upload_result = self.client.pre_upload(
                 file_name=target_name,
                 file_size=file_size,
@@ -1304,12 +1315,12 @@ class QuarkApi:
                 return None
 
             # 步骤2: 更新文件哈希（秒传检测）
-            progress_callback(20)
+            report_progress(20)
             hash_result = self.client.update_file_hash(task_id, md5_hash, sha1_hash)
             hash_data = self._get_data(hash_result)
             if hash_data.get("finish"):
                 # 秒传成功
-                progress_callback(100)
+                report_progress(100)
                 visible_item = self._confirm_uploaded_item(target_path, retry=10, interval=0.3)
                 if visible_item:
                     return visible_item
@@ -1317,7 +1328,7 @@ class QuarkApi:
             # 步骤3: 上传文件
             if file_size < 5 * 1024 * 1024:
                 # 单分片上传
-                progress_callback(30)
+                report_progress(30)
                 success = self._upload_single_file(
                     file_path=local_path,
                     task_id=task_id,
@@ -1327,11 +1338,11 @@ class QuarkApi:
                     bucket=bucket,
                     mime_type=mime_type,
                     callback_info=callback_info,
-                    progress_callback=progress_callback,
+                    progress_callback=report_progress,
                 )
             else:
                 # 多分片上传
-                progress_callback(30)
+                report_progress(30)
                 success = self._upload_multiple_parts(
                     file_path=local_path,
                     task_id=task_id,
@@ -1341,7 +1352,7 @@ class QuarkApi:
                     bucket=bucket,
                     mime_type=mime_type,
                     callback_info=callback_info,
-                    progress_callback=progress_callback,
+                    progress_callback=report_progress,
                 )
 
             if not success:
@@ -1349,9 +1360,9 @@ class QuarkApi:
                 return None
 
             # 步骤4: 完成上传（传入 obj_key 与 QuarkPan 保持一致）
-            progress_callback(95)
+            report_progress(95)
             self.client.finish_upload(task_id, obj_key=obj_key)
-            progress_callback(100)
+            report_progress(100)
 
             # 确认文件在云盘中可见
             visible_item = self._confirm_uploaded_item(target_path)
@@ -1381,10 +1392,31 @@ class QuarkApi:
         target_dir: schemas.FileItem,
         local_path: Path,
         new_name: Optional[str] = None,
+        task_progress_callback: Optional[Callable] = None,
+        _progress_state: Optional[Dict[str, Any]] = None,
     ) -> Optional[schemas.FileItem]:
         """
         递归上传本地文件夹。
         """
+        is_root = _progress_state is None
+        if is_root and task_progress_callback:
+            _progress_state = {"tracking": False}
+            try:
+                total_weight = sum(
+                    max(child.stat().st_size, 1)
+                    for child in local_path.rglob("*")
+                    if child.is_file()
+                )
+                _progress_state = {
+                    "tracking": True,
+                    "total_weight": total_weight,
+                    "completed_weight": 0,
+                    "last_reported": 0,
+                }
+            except Exception as err:
+                logger.debug(f"【夸克网盘】统计文件夹上传进度失败: {err}")
+            self._report_task_progress(task_progress_callback, 0)
+
         folder_name = new_name or local_path.name
         cloud_folder = self.create_folder(target_dir, folder_name)
         if not cloud_folder:
@@ -1393,12 +1425,80 @@ class QuarkApi:
             if global_vars.is_transfer_stopped(child.as_posix()):
                 return None
             if child.is_dir():
-                if not self.upload_folder(cloud_folder, child):
+                if not self.upload_folder(
+                    cloud_folder,
+                    child,
+                    task_progress_callback=task_progress_callback,
+                    _progress_state=_progress_state,
+                ):
                     return None
             else:
-                if not self.upload(cloud_folder, child):
+                file_weight = None
+                if _progress_state and _progress_state.get("tracking"):
+                    file_weight = max(child.stat().st_size, 1)
+
+                def report_folder_progress(
+                    progress: int,
+                    current_weight: Optional[int] = file_weight,
+                ) -> None:
+                    if not task_progress_callback:
+                        return
+                    if (
+                        not _progress_state
+                        or not _progress_state.get("tracking")
+                        or not _progress_state.get("total_weight")
+                        or current_weight is None
+                    ):
+                        return
+                    completed = _progress_state["completed_weight"]
+                    total = _progress_state["total_weight"]
+                    current_weight_progress = (
+                        current_weight * min(max(progress, 0), 100) / 100
+                    )
+                    overall = int(
+                        100 * (completed + current_weight_progress) / total
+                    )
+                    if overall > _progress_state["last_reported"]:
+                        _progress_state["last_reported"] = overall
+                        self._report_task_progress(
+                            task_progress_callback, overall
+                        )
+
+                if not self.upload(
+                    cloud_folder,
+                    child,
+                    task_progress_callback=(
+                        report_folder_progress
+                        if _progress_state and _progress_state.get("tracking")
+                        else None
+                    ),
+                ):
                     return None
+                if file_weight is not None and _progress_state:
+                    _progress_state["completed_weight"] += file_weight
+                    overall = int(
+                        100
+                        * _progress_state["completed_weight"]
+                        / _progress_state["total_weight"]
+                    )
+                    if overall > _progress_state["last_reported"]:
+                        _progress_state["last_reported"] = overall
+                        self._report_task_progress(task_progress_callback, overall)
+        if is_root and task_progress_callback:
+            self._report_task_progress(task_progress_callback, 100)
         return cloud_folder
+
+    @staticmethod
+    def _report_task_progress(
+        progress_callback: Optional[Callable], progress: int
+    ) -> None:
+        if not progress_callback:
+            return
+        try:
+            progress_callback(max(0, min(100, int(progress))))
+        except Exception as err:
+            # 后台任务进度上报失败不能中断真实的网盘上传。
+            logger.debug(f"【夸克网盘】上报后台任务进度失败: {err}")
 
     # ==================== 分享管理 ====================
 

@@ -1,14 +1,15 @@
 {
   "Kkpan": {
     "name": "夸克网盘",
-    "description": "把夸克网盘注册为 MoviePilot 存储，支持文件管理、分享、缩略图、扫码登录与上传进度。",
+    "description": "把夸克网盘注册为 MoviePilot 存储，支持文件管理、分享、缩略图、扫码登录与后台上传任务进度（MoviePilot 3.3.5）。",
     "labels": "网盘,存储",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "icon": "kkpan.png",
     "author": "TJ-xiong",
     "level": 1,
     "system_version": ">=3.0.0",
     "history": {
+      "v1.0.5": "上传注册为 MoviePilot 后台任务，支持单文件和文件夹进度显示。",
       "v1.0.4": "上传进度按 OSS 分片实际发送量同步到 MoviePilot 存储传输进度。",
       "v1.0.3": "迁移到 MoviePilot-Plugins 仓库。",
       "v1.0.2": "仓库调整为多插件结构，整理目录与说明。",
