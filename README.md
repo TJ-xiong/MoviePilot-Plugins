@@ -4,7 +4,7 @@
 
 | 插件 | 目录 | 说明 |
 | --- | --- | --- |
-| 夸克网盘（Kkpan） | [`plugins.v3/kkpan`](plugins.v3/kkpan) | MoviePilot 存储后端，支持文件管理、分享、缩略图、扫码登录，以及在后台任务和插件状态页查看单文件、文件夹上传进度 |
+| 夸克网盘（Kkpan） | [`plugins.v3/kkpan`](plugins.v3/kkpan) | MoviePilot 存储后端，支持文件管理、分享、缩略图、扫码登录，以及在后台任务和状态页底部独占整行的上传区域查看单文件、文件夹上传进度 |
 | 整理完成 Webhook（TransferWebhook） | [`plugins.v3/transferwebhook`](plugins.v3/transferwebhook) | 监听 MoviePilot 广播事件，并按所选事件向指定 Webhook 发送 JSON 通知 |
 
 ## 目录结构

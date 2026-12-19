@@ -2868,9 +2868,9 @@ browser.toString = renderCanvas.bind(null, function (data, _, opts) {
   return SvgRenderer.render(data, opts)
 });
 
-const Page_vue_vue_type_style_index_0_scoped_17be2ee0_lang = '';
+const Page_vue_vue_type_style_index_0_scoped_47f6b6d0_lang = '';
 
-const {resolveComponent:_resolveComponent,createVNode:_createVNode,createElementVNode:_createElementVNode,withCtx:_withCtx,createTextVNode:_createTextVNode,toDisplayString:_toDisplayString,normalizeClass:_normalizeClass,renderList:_renderList,Fragment:_Fragment,openBlock:_openBlock,createElementBlock:_createElementBlock,createCommentVNode:_createCommentVNode,normalizeStyle:_normalizeStyle,createBlock:_createBlock} = await importShared('vue');
+const {resolveComponent:_resolveComponent,createVNode:_createVNode,createElementVNode:_createElementVNode,withCtx:_withCtx,createTextVNode:_createTextVNode,toDisplayString:_toDisplayString,normalizeClass:_normalizeClass,normalizeStyle:_normalizeStyle,Fragment:_Fragment,openBlock:_openBlock,createElementBlock:_createElementBlock,createCommentVNode:_createCommentVNode,createBlock:_createBlock,renderList:_renderList} = await importShared('vue');
 
 
 const _hoisted_1 = { class: "qk-page" };
@@ -2890,97 +2890,97 @@ const _hoisted_14 = { class: "qk-stat-card__value" };
 const _hoisted_15 = { class: "qk-stat-card qk-stat-card--primary" };
 const _hoisted_16 = { class: "qk-stat-card__value" };
 const _hoisted_17 = { class: "qk-status-note" };
-const _hoisted_18 = { class: "qk-card qk-card--uploads" };
+const _hoisted_18 = { class: "qk-card qk-card--space qk-desktop-only-space" };
 const _hoisted_19 = { class: "qk-card__header" };
 const _hoisted_20 = { class: "qk-card__title d-flex align-center" };
-const _hoisted_21 = {
-  key: 0,
-  class: "qk-upload-list"
-};
-const _hoisted_22 = { class: "qk-upload-item__top" };
-const _hoisted_23 = ["title"];
-const _hoisted_24 = { class: "qk-upload-item__percent" };
-const _hoisted_25 = ["title"];
-const _hoisted_26 = { class: "qk-upload-item__status" };
-const _hoisted_27 = {
-  key: 1,
-  class: "qk-upload-empty"
-};
-const _hoisted_28 = { class: "qk-card qk-card--space qk-desktop-only-space" };
-const _hoisted_29 = { class: "qk-card__header" };
-const _hoisted_30 = { class: "qk-card__title d-flex align-center" };
-const _hoisted_31 = { class: "qk-space-bar" };
-const _hoisted_32 = { class: "qk-space-text" };
-const _hoisted_33 = { class: "qk-progress-bar" };
-const _hoisted_34 = { class: "qk-space-percent" };
-const _hoisted_35 = { class: "qk-info-grid" };
-const _hoisted_36 = { class: "qk-info-item" };
-const _hoisted_37 = { class: "qk-info-item__value" };
-const _hoisted_38 = { class: "qk-info-item" };
-const _hoisted_39 = { class: "qk-info-item__value" };
-const _hoisted_40 = { class: "qk-info-item" };
-const _hoisted_41 = { class: "qk-info-item__value" };
-const _hoisted_42 = { class: "qk-info-item" };
-const _hoisted_43 = { class: "qk-info-item__value" };
-const _hoisted_44 = {
+const _hoisted_21 = { class: "qk-space-bar" };
+const _hoisted_22 = { class: "qk-space-text" };
+const _hoisted_23 = { class: "qk-progress-bar" };
+const _hoisted_24 = { class: "qk-space-percent" };
+const _hoisted_25 = { class: "qk-info-grid" };
+const _hoisted_26 = { class: "qk-info-item" };
+const _hoisted_27 = { class: "qk-info-item__value" };
+const _hoisted_28 = { class: "qk-info-item" };
+const _hoisted_29 = { class: "qk-info-item__value" };
+const _hoisted_30 = { class: "qk-info-item" };
+const _hoisted_31 = { class: "qk-info-item__value" };
+const _hoisted_32 = { class: "qk-info-item" };
+const _hoisted_33 = { class: "qk-info-item__value" };
+const _hoisted_34 = {
   key: 1,
   class: "qk-empty-state"
 };
-const _hoisted_45 = { class: "qk-empty-state__icon" };
-const _hoisted_46 = { class: "qk-empty-state__steps" };
-const _hoisted_47 = { class: "qk-right-col" };
-const _hoisted_48 = { class: "qk-card qk-card--qrcode" };
-const _hoisted_49 = { class: "qk-card__header" };
-const _hoisted_50 = { class: "qk-card__title d-flex align-center" };
-const _hoisted_51 = { class: "qk-qrcode-box" };
-const _hoisted_52 = {
+const _hoisted_35 = { class: "qk-empty-state__icon" };
+const _hoisted_36 = { class: "qk-empty-state__steps" };
+const _hoisted_37 = { class: "qk-right-col" };
+const _hoisted_38 = { class: "qk-card qk-card--qrcode" };
+const _hoisted_39 = { class: "qk-card__header" };
+const _hoisted_40 = { class: "qk-card__title d-flex align-center" };
+const _hoisted_41 = { class: "qk-qrcode-box" };
+const _hoisted_42 = {
   key: 0,
   class: "qk-qrcode-placeholder qk-qrcode-placeholder--success"
 };
-const _hoisted_53 = ["src"];
-const _hoisted_54 = {
+const _hoisted_43 = ["src"];
+const _hoisted_44 = {
   key: 2,
   class: "qk-qrcode-placeholder"
 };
-const _hoisted_55 = { class: "text-medium-emphasis mt-2" };
-const _hoisted_56 = {
+const _hoisted_45 = { class: "text-medium-emphasis mt-2" };
+const _hoisted_46 = {
   key: 0,
   class: "qk-qrcode-meta"
 };
-const _hoisted_57 = { class: "qk-qrcode-meta__item" };
-const _hoisted_58 = { class: "qk-card qk-card--user" };
-const _hoisted_59 = { class: "qk-card__header" };
-const _hoisted_60 = { class: "qk-card__title d-flex align-center" };
-const _hoisted_61 = { class: "qk-info-grid" };
-const _hoisted_62 = { class: "qk-info-item" };
-const _hoisted_63 = { class: "qk-info-item__value" };
-const _hoisted_64 = { class: "qk-info-item" };
-const _hoisted_65 = { class: "qk-info-item__value" };
-const _hoisted_66 = { class: "qk-info-item" };
+const _hoisted_47 = { class: "qk-qrcode-meta__item" };
+const _hoisted_48 = { class: "qk-card qk-card--user" };
+const _hoisted_49 = { class: "qk-card__header" };
+const _hoisted_50 = { class: "qk-card__title d-flex align-center" };
+const _hoisted_51 = { class: "qk-info-grid" };
+const _hoisted_52 = { class: "qk-info-item" };
+const _hoisted_53 = { class: "qk-info-item__value" };
+const _hoisted_54 = { class: "qk-info-item" };
+const _hoisted_55 = { class: "qk-info-item__value" };
+const _hoisted_56 = { class: "qk-info-item" };
+const _hoisted_57 = { class: "qk-info-item" };
+const _hoisted_58 = { class: "qk-info-item__value" };
+const _hoisted_59 = { class: "qk-card qk-card--space qk-mobile-only-space" };
+const _hoisted_60 = { class: "qk-card__header" };
+const _hoisted_61 = { class: "qk-card__title d-flex align-center" };
+const _hoisted_62 = { class: "qk-space-bar" };
+const _hoisted_63 = { class: "qk-space-text" };
+const _hoisted_64 = { class: "qk-progress-bar" };
+const _hoisted_65 = { class: "qk-space-percent" };
+const _hoisted_66 = { class: "qk-info-grid" };
 const _hoisted_67 = { class: "qk-info-item" };
 const _hoisted_68 = { class: "qk-info-item__value" };
-const _hoisted_69 = { class: "qk-card qk-card--space qk-mobile-only-space" };
-const _hoisted_70 = { class: "qk-card__header" };
-const _hoisted_71 = { class: "qk-card__title d-flex align-center" };
-const _hoisted_72 = { class: "qk-space-bar" };
-const _hoisted_73 = { class: "qk-space-text" };
-const _hoisted_74 = { class: "qk-progress-bar" };
-const _hoisted_75 = { class: "qk-space-percent" };
-const _hoisted_76 = { class: "qk-info-grid" };
-const _hoisted_77 = { class: "qk-info-item" };
-const _hoisted_78 = { class: "qk-info-item__value" };
-const _hoisted_79 = { class: "qk-info-item" };
-const _hoisted_80 = { class: "qk-info-item__value" };
-const _hoisted_81 = { class: "qk-info-item" };
-const _hoisted_82 = { class: "qk-info-item__value" };
-const _hoisted_83 = { class: "qk-info-item" };
-const _hoisted_84 = { class: "qk-info-item__value" };
-const _hoisted_85 = {
+const _hoisted_69 = { class: "qk-info-item" };
+const _hoisted_70 = { class: "qk-info-item__value" };
+const _hoisted_71 = { class: "qk-info-item" };
+const _hoisted_72 = { class: "qk-info-item__value" };
+const _hoisted_73 = { class: "qk-info-item" };
+const _hoisted_74 = { class: "qk-info-item__value" };
+const _hoisted_75 = {
   key: 1,
   class: "qk-empty-state"
 };
-const _hoisted_86 = { class: "qk-empty-state__icon" };
-const _hoisted_87 = { class: "qk-empty-state__steps" };
+const _hoisted_76 = { class: "qk-empty-state__icon" };
+const _hoisted_77 = { class: "qk-empty-state__steps" };
+const _hoisted_78 = { class: "qk-card qk-card--uploads" };
+const _hoisted_79 = { class: "qk-card__header" };
+const _hoisted_80 = { class: "qk-card__title d-flex align-center" };
+const _hoisted_81 = {
+  key: 0,
+  class: "qk-upload-list"
+};
+const _hoisted_82 = { class: "qk-upload-item__top" };
+const _hoisted_83 = ["title"];
+const _hoisted_84 = { class: "qk-upload-item__percent" };
+const _hoisted_85 = ["title"];
+const _hoisted_86 = { class: "qk-upload-item__status" };
+const _hoisted_87 = {
+  key: 1,
+  class: "qk-upload-empty"
+};
 
 const {computed,onBeforeUnmount,onMounted,reactive,ref,watch} = await importShared('vue');
 
@@ -3482,9 +3482,9 @@ return (_ctx, _cache) => {
   const _component_v_icon = _resolveComponent("v-icon");
   const _component_v_btn = _resolveComponent("v-btn");
   const _component_v_btn_group = _resolveComponent("v-btn-group");
+  const _component_v_col = _resolveComponent("v-col");
   const _component_v_chip = _resolveComponent("v-chip");
   const _component_v_progress_linear = _resolveComponent("v-progress-linear");
-  const _component_v_col = _resolveComponent("v-col");
   const _component_v_row = _resolveComponent("v-row");
   const _component_v_snackbar = _resolveComponent("v-snackbar");
 
@@ -3624,126 +3624,59 @@ return (_ctx, _cache) => {
                 _createElementVNode("div", _hoisted_19, [
                   _createElementVNode("span", _hoisted_20, [
                     _createVNode(_component_v_icon, {
-                      icon: "mdi-cloud-upload-outline",
-                      size: "18",
-                      color: "#6366f1",
-                      class: "mr-1"
-                    }),
-                    _cache[14] || (_cache[14] = _createTextVNode(" 当前上传 ", -1))
-                  ]),
-                  _createVNode(_component_v_chip, {
-                    size: "x-small",
-                    variant: "tonal",
-                    color: "primary"
-                  }, {
-                    default: _withCtx(() => [
-                      _createTextVNode(_toDisplayString(activeUploads.value.length) + " 个任务", 1)
-                    ]),
-                    _: 1
-                  })
-                ]),
-                (activeUploads.value.length)
-                  ? (_openBlock(), _createElementBlock("div", _hoisted_21, [
-                      (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(activeUploads.value, (upload) => {
-                        return (_openBlock(), _createElementBlock("div", {
-                          key: upload.id,
-                          class: "qk-upload-item"
-                        }, [
-                          _createElementVNode("div", _hoisted_22, [
-                            _createElementVNode("div", {
-                              class: "qk-upload-item__name",
-                              title: upload.name
-                            }, [
-                              _createVNode(_component_v_icon, {
-                                icon: upload.is_folder ? 'mdi-folder-upload-outline' : 'mdi-file-upload-outline',
-                                size: "18"
-                              }, null, 8, ["icon"]),
-                              _createElementVNode("span", null, _toDisplayString(upload.name), 1)
-                            ], 8, _hoisted_23),
-                            _createElementVNode("span", _hoisted_24, _toDisplayString(upload.progress || 0) + "%", 1)
-                          ]),
-                          (upload.current_file)
-                            ? (_openBlock(), _createElementBlock("div", {
-                                key: 0,
-                                class: "qk-upload-item__current",
-                                title: upload.current_file
-                              }, _toDisplayString(upload.is_folder ? '当前文件：' : '') + _toDisplayString(upload.current_file), 9, _hoisted_25))
-                            : _createCommentVNode("", true),
-                          _createVNode(_component_v_progress_linear, {
-                            "model-value": Number(upload.progress || 0),
-                            color: "primary",
-                            height: "8",
-                            rounded: ""
-                          }, null, 8, ["model-value"]),
-                          _createElementVNode("div", _hoisted_26, _toDisplayString(upload.status === 'queued' ? '等待后台任务启动' : '正在上传'), 1)
-                        ]))
-                      }), 128))
-                    ]))
-                  : (_openBlock(), _createElementBlock("div", _hoisted_27, [
-                      _createVNode(_component_v_icon, {
-                        icon: "mdi-cloud-check-outline",
-                        size: "22"
-                      }),
-                      _cache[15] || (_cache[15] = _createElementVNode("span", null, "当前没有正在上传的文件", -1))
-                    ]))
-              ]),
-              _createElementVNode("div", _hoisted_28, [
-                _createElementVNode("div", _hoisted_29, [
-                  _createElementVNode("span", _hoisted_30, [
-                    _createVNode(_component_v_icon, {
                       icon: "mdi-database-outline",
                       size: "18",
                       color: "#0ea5e9",
                       class: "mr-1"
                     }),
-                    _cache[16] || (_cache[16] = _createTextVNode(" 空间统计 ", -1))
+                    _cache[14] || (_cache[14] = _createTextVNode(" 空间统计 ", -1))
                   ])
                 ]),
                 (status.total_space)
                   ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
-                      _createElementVNode("div", _hoisted_31, [
-                        _createElementVNode("div", _hoisted_32, [
+                      _createElementVNode("div", _hoisted_21, [
+                        _createElementVNode("div", _hoisted_22, [
                           _createElementVNode("span", null, "已用 " + _toDisplayString(formatSize(status.used_space)), 1),
                           _createElementVNode("span", null, "/ " + _toDisplayString(formatSize(status.total_space)), 1)
                         ]),
-                        _createElementVNode("div", _hoisted_33, [
+                        _createElementVNode("div", _hoisted_23, [
                           _createElementVNode("div", {
                             class: "qk-progress-fill",
                             style: _normalizeStyle({ width: spacePercent.value + '%' })
                           }, null, 4)
                         ]),
-                        _createElementVNode("div", _hoisted_34, _toDisplayString(spacePercent.value) + "%", 1)
+                        _createElementVNode("div", _hoisted_24, _toDisplayString(spacePercent.value) + "%", 1)
                       ]),
-                      _createElementVNode("div", _hoisted_35, [
-                        _createElementVNode("div", _hoisted_36, [
-                          _cache[17] || (_cache[17] = _createElementVNode("div", { class: "qk-info-item__label" }, "总空间", -1)),
-                          _createElementVNode("div", _hoisted_37, _toDisplayString(formatSize(status.total_space) || '-'), 1)
+                      _createElementVNode("div", _hoisted_25, [
+                        _createElementVNode("div", _hoisted_26, [
+                          _cache[15] || (_cache[15] = _createElementVNode("div", { class: "qk-info-item__label" }, "总空间", -1)),
+                          _createElementVNode("div", _hoisted_27, _toDisplayString(formatSize(status.total_space) || '-'), 1)
                         ]),
-                        _createElementVNode("div", _hoisted_38, [
-                          _cache[18] || (_cache[18] = _createElementVNode("div", { class: "qk-info-item__label" }, "已用空间", -1)),
-                          _createElementVNode("div", _hoisted_39, _toDisplayString(formatSize(status.used_space) || '-'), 1)
+                        _createElementVNode("div", _hoisted_28, [
+                          _cache[16] || (_cache[16] = _createElementVNode("div", { class: "qk-info-item__label" }, "已用空间", -1)),
+                          _createElementVNode("div", _hoisted_29, _toDisplayString(formatSize(status.used_space) || '-'), 1)
                         ]),
-                        _createElementVNode("div", _hoisted_40, [
-                          _cache[19] || (_cache[19] = _createElementVNode("div", { class: "qk-info-item__label" }, "剩余空间", -1)),
-                          _createElementVNode("div", _hoisted_41, _toDisplayString(formatSize(status.free_space) || '-'), 1)
+                        _createElementVNode("div", _hoisted_30, [
+                          _cache[17] || (_cache[17] = _createElementVNode("div", { class: "qk-info-item__label" }, "剩余空间", -1)),
+                          _createElementVNode("div", _hoisted_31, _toDisplayString(formatSize(status.free_space) || '-'), 1)
                         ]),
-                        _createElementVNode("div", _hoisted_42, [
-                          _cache[20] || (_cache[20] = _createElementVNode("div", { class: "qk-info-item__label" }, "排序方向", -1)),
-                          _createElementVNode("div", _hoisted_43, _toDisplayString(status.sort_order === 'asc' ? '升序' : '降序'), 1)
+                        _createElementVNode("div", _hoisted_32, [
+                          _cache[18] || (_cache[18] = _createElementVNode("div", { class: "qk-info-item__label" }, "排序方向", -1)),
+                          _createElementVNode("div", _hoisted_33, _toDisplayString(status.sort_order === 'asc' ? '升序' : '降序'), 1)
                         ])
                       ])
                     ], 64))
-                  : (_openBlock(), _createElementBlock("div", _hoisted_44, [
-                      _createElementVNode("div", _hoisted_45, [
+                  : (_openBlock(), _createElementBlock("div", _hoisted_34, [
+                      _createElementVNode("div", _hoisted_35, [
                         _createVNode(_component_v_icon, {
                           icon: "mdi-database-off-outline",
                           size: "40"
                         })
                       ]),
-                      _cache[23] || (_cache[23] = _createElementVNode("div", { class: "qk-empty-state__title" }, "暂无空间统计数据", -1)),
-                      _cache[24] || (_cache[24] = _createElementVNode("div", { class: "qk-empty-state__sub" }, "完成扫码登录后，将自动展示总空间、已用空间、剩余空间。", -1)),
-                      _createElementVNode("div", _hoisted_46, [
-                        _cache[21] || (_cache[21] = _createElementVNode("div", { class: "qk-empty-step" }, [
+                      _cache[21] || (_cache[21] = _createElementVNode("div", { class: "qk-empty-state__title" }, "暂无空间统计数据", -1)),
+                      _cache[22] || (_cache[22] = _createElementVNode("div", { class: "qk-empty-state__sub" }, "完成扫码登录后，将自动展示总空间、已用空间、剩余空间。", -1)),
+                      _createElementVNode("div", _hoisted_36, [
+                        _cache[19] || (_cache[19] = _createElementVNode("div", { class: "qk-empty-step" }, [
                           _createElementVNode("div", { class: "qk-empty-step__num" }, "1"),
                           _createElementVNode("div", null, [
                             _createElementVNode("div", { class: "qk-empty-step__label" }, "扫码登录"),
@@ -3756,7 +3689,7 @@ return (_ctx, _cache) => {
                           color: "rgba(var(--v-theme-on-surface), 0.3)",
                           class: "qk-empty-step__arrow"
                         }),
-                        _cache[22] || (_cache[22] = _createElementVNode("div", { class: "qk-empty-step" }, [
+                        _cache[20] || (_cache[20] = _createElementVNode("div", { class: "qk-empty-step" }, [
                           _createElementVNode("div", { class: "qk-empty-step__num" }, "2"),
                           _createElementVNode("div", null, [
                             _createElementVNode("div", { class: "qk-empty-step__label" }, "自动同步"),
@@ -3776,17 +3709,17 @@ return (_ctx, _cache) => {
           class: "qk-panel-col"
         }, {
           default: _withCtx(() => [
-            _createElementVNode("div", _hoisted_47, [
-              _createElementVNode("div", _hoisted_48, [
-                _createElementVNode("div", _hoisted_49, [
-                  _createElementVNode("span", _hoisted_50, [
+            _createElementVNode("div", _hoisted_37, [
+              _createElementVNode("div", _hoisted_38, [
+                _createElementVNode("div", _hoisted_39, [
+                  _createElementVNode("span", _hoisted_40, [
                     _createVNode(_component_v_icon, {
                       icon: "mdi-qrcode-scan",
                       size: "18",
                       color: "#10b981",
                       class: "mr-1"
                     }),
-                    _cache[25] || (_cache[25] = _createTextVNode(" 扫码登录 ", -1))
+                    _cache[23] || (_cache[23] = _createTextVNode(" 扫码登录 ", -1))
                   ]),
                   _createVNode(_component_v_chip, {
                     color: status.logged_in ? 'success' : 'warning',
@@ -3799,16 +3732,16 @@ return (_ctx, _cache) => {
                     _: 1
                   }, 8, ["color"])
                 ]),
-                _createElementVNode("div", _hoisted_51, [
+                _createElementVNode("div", _hoisted_41, [
                   (status.logged_in)
-                    ? (_openBlock(), _createElementBlock("div", _hoisted_52, [
+                    ? (_openBlock(), _createElementBlock("div", _hoisted_42, [
                         _createVNode(_component_v_icon, {
                           icon: "mdi-check-decagram",
                           size: "64",
                           color: "success"
                         }),
-                        _cache[26] || (_cache[26] = _createElementVNode("div", { class: "text-success mt-2" }, "当前已登录", -1)),
-                        _cache[27] || (_cache[27] = _createElementVNode("div", { class: "text-medium-emphasis mt-1" }, "如需重新扫码，请先退出登录", -1))
+                        _cache[24] || (_cache[24] = _createElementVNode("div", { class: "text-success mt-2" }, "当前已登录", -1)),
+                        _cache[25] || (_cache[25] = _createElementVNode("div", { class: "text-medium-emphasis mt-1" }, "如需重新扫码，请先退出登录", -1))
                       ]))
                     : (qrCodeSrc.value)
                       ? (_openBlock(), _createElementBlock("img", {
@@ -3816,24 +3749,24 @@ return (_ctx, _cache) => {
                           src: qrCodeSrc.value,
                           alt: "夸克网盘二维码",
                           class: _normalizeClass(['qk-qrcode-image', { 'qk-qrcode-image--dark': isDarkMode.value }])
-                        }, null, 10, _hoisted_53))
-                      : (_openBlock(), _createElementBlock("div", _hoisted_54, [
+                        }, null, 10, _hoisted_43))
+                      : (_openBlock(), _createElementBlock("div", _hoisted_44, [
                           _createVNode(_component_v_icon, {
                             icon: "mdi-qrcode",
                             size: "72",
                             color: "grey"
                           }),
-                          _createElementVNode("div", _hoisted_55, _toDisplayString(qrLoading.value || qrRendering.value ? '正在准备二维码...' : '二维码加载中...'), 1)
+                          _createElementVNode("div", _hoisted_45, _toDisplayString(qrLoading.value || qrRendering.value ? '正在准备二维码...' : '二维码加载中...'), 1)
                         ]))
                 ]),
                 (shouldShowQrMeta.value && !qrRendering.value)
-                  ? (_openBlock(), _createElementBlock("div", _hoisted_56, [
-                      _cache[29] || (_cache[29] = _createElementVNode("div", { class: "qk-qrcode-meta__item" }, [
+                  ? (_openBlock(), _createElementBlock("div", _hoisted_46, [
+                      _cache[27] || (_cache[27] = _createElementVNode("div", { class: "qk-qrcode-meta__item" }, [
                         _createElementVNode("span", { class: "qk-qrcode-meta__label" }, "登录方式"),
                         _createElementVNode("span", { class: "qk-qrcode-meta__value" }, "夸克扫码")
                       ], -1)),
-                      _createElementVNode("div", _hoisted_57, [
-                        _cache[28] || (_cache[28] = _createElementVNode("span", { class: "qk-qrcode-meta__label" }, "二维码有效期", -1)),
+                      _createElementVNode("div", _hoisted_47, [
+                        _cache[26] || (_cache[26] = _createElementVNode("span", { class: "qk-qrcode-meta__label" }, "二维码有效期", -1)),
                         _createElementVNode("span", {
                           class: _normalizeClass(["qk-qrcode-meta__value", qrCountdown.value <= 30 ? 'qk-qrcode-meta__value--warning' : ''])
                         }, _toDisplayString(countdownText.value), 3)
@@ -3841,16 +3774,16 @@ return (_ctx, _cache) => {
                     ]))
                   : _createCommentVNode("", true)
               ]),
-              _createElementVNode("div", _hoisted_58, [
-                _createElementVNode("div", _hoisted_59, [
-                  _createElementVNode("span", _hoisted_60, [
+              _createElementVNode("div", _hoisted_48, [
+                _createElementVNode("div", _hoisted_49, [
+                  _createElementVNode("span", _hoisted_50, [
                     _createVNode(_component_v_icon, {
                       icon: "mdi-account-circle-outline",
                       size: "18",
                       color: "#8b5cf6",
                       class: "mr-1"
                     }),
-                    _cache[30] || (_cache[30] = _createTextVNode(" 用户信息 ", -1)),
+                    _cache[28] || (_cache[28] = _createTextVNode(" 用户信息 ", -1)),
                     _createVNode(_component_v_btn, {
                       variant: "text",
                       density: "comfortable",
@@ -3870,91 +3803,91 @@ return (_ctx, _cache) => {
                         disabled: saving.value,
                         size: "small"
                       }, {
-                        default: _withCtx(() => [...(_cache[31] || (_cache[31] = [
+                        default: _withCtx(() => [...(_cache[29] || (_cache[29] = [
                           _createTextVNode(" 退出 ", -1)
                         ]))]),
                         _: 1
                       }, 8, ["disabled"]))
                     : _createCommentVNode("", true)
                 ]),
-                _createElementVNode("div", _hoisted_61, [
-                  _createElementVNode("div", _hoisted_62, [
-                    _cache[32] || (_cache[32] = _createElementVNode("div", { class: "qk-info-item__label" }, "用户名", -1)),
-                    _createElementVNode("div", _hoisted_63, _toDisplayString(maskPrivacyValue(status.user_name)), 1)
+                _createElementVNode("div", _hoisted_51, [
+                  _createElementVNode("div", _hoisted_52, [
+                    _cache[30] || (_cache[30] = _createElementVNode("div", { class: "qk-info-item__label" }, "用户名", -1)),
+                    _createElementVNode("div", _hoisted_53, _toDisplayString(maskPrivacyValue(status.user_name)), 1)
                   ]),
-                  _createElementVNode("div", _hoisted_64, [
-                    _cache[33] || (_cache[33] = _createElementVNode("div", { class: "qk-info-item__label" }, "会员类型", -1)),
-                    _createElementVNode("div", _hoisted_65, _toDisplayString(maskPrivacyValue(status.vip_level || '-')), 1)
+                  _createElementVNode("div", _hoisted_54, [
+                    _cache[31] || (_cache[31] = _createElementVNode("div", { class: "qk-info-item__label" }, "会员类型", -1)),
+                    _createElementVNode("div", _hoisted_55, _toDisplayString(maskPrivacyValue(status.vip_level || '-')), 1)
                   ]),
-                  _createElementVNode("div", _hoisted_66, [
-                    _cache[34] || (_cache[34] = _createElementVNode("div", { class: "qk-info-item__label" }, "会员到期", -1)),
+                  _createElementVNode("div", _hoisted_56, [
+                    _cache[32] || (_cache[32] = _createElementVNode("div", { class: "qk-info-item__label" }, "会员到期", -1)),
                     _createElementVNode("div", {
                       class: _normalizeClass(["qk-info-item__value", status.svip_exp_at ? 'qk-info-item__value--mono' : ''])
                     }, _toDisplayString(maskPrivacyValue(status.svip_exp_at || '-')), 3)
                   ]),
-                  _createElementVNode("div", _hoisted_67, [
-                    _cache[35] || (_cache[35] = _createElementVNode("div", { class: "qk-info-item__label" }, "Cookie 状态", -1)),
-                    _createElementVNode("div", _hoisted_68, _toDisplayString(status.logged_in ? '已保存' : '未保存'), 1)
+                  _createElementVNode("div", _hoisted_57, [
+                    _cache[33] || (_cache[33] = _createElementVNode("div", { class: "qk-info-item__label" }, "Cookie 状态", -1)),
+                    _createElementVNode("div", _hoisted_58, _toDisplayString(status.logged_in ? '已保存' : '未保存'), 1)
                   ])
                 ])
               ]),
-              _createElementVNode("div", _hoisted_69, [
-                _createElementVNode("div", _hoisted_70, [
-                  _createElementVNode("span", _hoisted_71, [
+              _createElementVNode("div", _hoisted_59, [
+                _createElementVNode("div", _hoisted_60, [
+                  _createElementVNode("span", _hoisted_61, [
                     _createVNode(_component_v_icon, {
                       icon: "mdi-database-outline",
                       size: "18",
                       color: "#0ea5e9",
                       class: "mr-1"
                     }),
-                    _cache[36] || (_cache[36] = _createTextVNode(" 空间统计 ", -1))
+                    _cache[34] || (_cache[34] = _createTextVNode(" 空间统计 ", -1))
                   ])
                 ]),
                 (status.total_space)
                   ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
-                      _createElementVNode("div", _hoisted_72, [
-                        _createElementVNode("div", _hoisted_73, [
+                      _createElementVNode("div", _hoisted_62, [
+                        _createElementVNode("div", _hoisted_63, [
                           _createElementVNode("span", null, "已用 " + _toDisplayString(formatSize(status.used_space)), 1),
                           _createElementVNode("span", null, "/ " + _toDisplayString(formatSize(status.total_space)), 1)
                         ]),
-                        _createElementVNode("div", _hoisted_74, [
+                        _createElementVNode("div", _hoisted_64, [
                           _createElementVNode("div", {
                             class: "qk-progress-fill",
                             style: _normalizeStyle({ width: spacePercent.value + '%' })
                           }, null, 4)
                         ]),
-                        _createElementVNode("div", _hoisted_75, _toDisplayString(spacePercent.value) + "%", 1)
+                        _createElementVNode("div", _hoisted_65, _toDisplayString(spacePercent.value) + "%", 1)
                       ]),
-                      _createElementVNode("div", _hoisted_76, [
-                        _createElementVNode("div", _hoisted_77, [
-                          _cache[37] || (_cache[37] = _createElementVNode("div", { class: "qk-info-item__label" }, "总空间", -1)),
-                          _createElementVNode("div", _hoisted_78, _toDisplayString(formatSize(status.total_space) || '-'), 1)
+                      _createElementVNode("div", _hoisted_66, [
+                        _createElementVNode("div", _hoisted_67, [
+                          _cache[35] || (_cache[35] = _createElementVNode("div", { class: "qk-info-item__label" }, "总空间", -1)),
+                          _createElementVNode("div", _hoisted_68, _toDisplayString(formatSize(status.total_space) || '-'), 1)
                         ]),
-                        _createElementVNode("div", _hoisted_79, [
-                          _cache[38] || (_cache[38] = _createElementVNode("div", { class: "qk-info-item__label" }, "已用空间", -1)),
-                          _createElementVNode("div", _hoisted_80, _toDisplayString(formatSize(status.used_space) || '-'), 1)
+                        _createElementVNode("div", _hoisted_69, [
+                          _cache[36] || (_cache[36] = _createElementVNode("div", { class: "qk-info-item__label" }, "已用空间", -1)),
+                          _createElementVNode("div", _hoisted_70, _toDisplayString(formatSize(status.used_space) || '-'), 1)
                         ]),
-                        _createElementVNode("div", _hoisted_81, [
-                          _cache[39] || (_cache[39] = _createElementVNode("div", { class: "qk-info-item__label" }, "剩余空间", -1)),
-                          _createElementVNode("div", _hoisted_82, _toDisplayString(formatSize(status.free_space) || '-'), 1)
+                        _createElementVNode("div", _hoisted_71, [
+                          _cache[37] || (_cache[37] = _createElementVNode("div", { class: "qk-info-item__label" }, "剩余空间", -1)),
+                          _createElementVNode("div", _hoisted_72, _toDisplayString(formatSize(status.free_space) || '-'), 1)
                         ]),
-                        _createElementVNode("div", _hoisted_83, [
-                          _cache[40] || (_cache[40] = _createElementVNode("div", { class: "qk-info-item__label" }, "排序方向", -1)),
-                          _createElementVNode("div", _hoisted_84, _toDisplayString(status.sort_order === 'asc' ? '升序' : '降序'), 1)
+                        _createElementVNode("div", _hoisted_73, [
+                          _cache[38] || (_cache[38] = _createElementVNode("div", { class: "qk-info-item__label" }, "排序方向", -1)),
+                          _createElementVNode("div", _hoisted_74, _toDisplayString(status.sort_order === 'asc' ? '升序' : '降序'), 1)
                         ])
                       ])
                     ], 64))
-                  : (_openBlock(), _createElementBlock("div", _hoisted_85, [
-                      _createElementVNode("div", _hoisted_86, [
+                  : (_openBlock(), _createElementBlock("div", _hoisted_75, [
+                      _createElementVNode("div", _hoisted_76, [
                         _createVNode(_component_v_icon, {
                           icon: "mdi-database-off-outline",
                           size: "40"
                         })
                       ]),
-                      _cache[43] || (_cache[43] = _createElementVNode("div", { class: "qk-empty-state__title" }, "暂无空间统计数据", -1)),
-                      _cache[44] || (_cache[44] = _createElementVNode("div", { class: "qk-empty-state__sub" }, "完成扫码登录后，将自动展示总空间、已用空间、剩余空间。", -1)),
-                      _createElementVNode("div", _hoisted_87, [
-                        _cache[41] || (_cache[41] = _createElementVNode("div", { class: "qk-empty-step" }, [
+                      _cache[41] || (_cache[41] = _createElementVNode("div", { class: "qk-empty-state__title" }, "暂无空间统计数据", -1)),
+                      _cache[42] || (_cache[42] = _createElementVNode("div", { class: "qk-empty-state__sub" }, "完成扫码登录后，将自动展示总空间、已用空间、剩余空间。", -1)),
+                      _createElementVNode("div", _hoisted_77, [
+                        _cache[39] || (_cache[39] = _createElementVNode("div", { class: "qk-empty-step" }, [
                           _createElementVNode("div", { class: "qk-empty-step__num" }, "1"),
                           _createElementVNode("div", null, [
                             _createElementVNode("div", { class: "qk-empty-step__label" }, "扫码登录"),
@@ -3967,7 +3900,7 @@ return (_ctx, _cache) => {
                           color: "rgba(var(--v-theme-on-surface), 0.3)",
                           class: "qk-empty-step__arrow"
                         }),
-                        _cache[42] || (_cache[42] = _createElementVNode("div", { class: "qk-empty-step" }, [
+                        _cache[40] || (_cache[40] = _createElementVNode("div", { class: "qk-empty-step" }, [
                           _createElementVNode("div", { class: "qk-empty-step__num" }, "2"),
                           _createElementVNode("div", null, [
                             _createElementVNode("div", { class: "qk-empty-step__label" }, "自动同步"),
@@ -3977,6 +3910,81 @@ return (_ctx, _cache) => {
                       ])
                     ]))
               ])
+            ])
+          ]),
+          _: 1
+        }),
+        _createVNode(_component_v_col, {
+          cols: "12",
+          class: "qk-panel-col"
+        }, {
+          default: _withCtx(() => [
+            _createElementVNode("div", _hoisted_78, [
+              _createElementVNode("div", _hoisted_79, [
+                _createElementVNode("span", _hoisted_80, [
+                  _createVNode(_component_v_icon, {
+                    icon: "mdi-cloud-upload-outline",
+                    size: "18",
+                    color: "#6366f1",
+                    class: "mr-1"
+                  }),
+                  _cache[43] || (_cache[43] = _createTextVNode(" 当前上传 ", -1))
+                ]),
+                _createVNode(_component_v_chip, {
+                  size: "x-small",
+                  variant: "tonal",
+                  color: "primary"
+                }, {
+                  default: _withCtx(() => [
+                    _createTextVNode(_toDisplayString(activeUploads.value.length) + " 个任务", 1)
+                  ]),
+                  _: 1
+                })
+              ]),
+              (activeUploads.value.length)
+                ? (_openBlock(), _createElementBlock("div", _hoisted_81, [
+                    (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(activeUploads.value, (upload) => {
+                      return (_openBlock(), _createElementBlock("div", {
+                        key: upload.id,
+                        class: "qk-upload-item"
+                      }, [
+                        _createElementVNode("div", _hoisted_82, [
+                          _createElementVNode("div", {
+                            class: "qk-upload-item__name",
+                            title: upload.name
+                          }, [
+                            _createVNode(_component_v_icon, {
+                              icon: upload.is_folder ? 'mdi-folder-upload-outline' : 'mdi-file-upload-outline',
+                              size: "18"
+                            }, null, 8, ["icon"]),
+                            _createElementVNode("span", null, _toDisplayString(upload.name), 1)
+                          ], 8, _hoisted_83),
+                          _createElementVNode("span", _hoisted_84, _toDisplayString(upload.progress || 0) + "%", 1)
+                        ]),
+                        (upload.current_file)
+                          ? (_openBlock(), _createElementBlock("div", {
+                              key: 0,
+                              class: "qk-upload-item__current",
+                              title: upload.current_file
+                            }, _toDisplayString(upload.is_folder ? '当前文件：' : '') + _toDisplayString(upload.current_file), 9, _hoisted_85))
+                          : _createCommentVNode("", true),
+                        _createVNode(_component_v_progress_linear, {
+                          "model-value": Number(upload.progress || 0),
+                          color: "primary",
+                          height: "8",
+                          rounded: ""
+                        }, null, 8, ["model-value"]),
+                        _createElementVNode("div", _hoisted_86, _toDisplayString(upload.status === 'queued' ? '等待后台任务启动' : '正在上传'), 1)
+                      ]))
+                    }), 128))
+                  ]))
+                : (_openBlock(), _createElementBlock("div", _hoisted_87, [
+                    _createVNode(_component_v_icon, {
+                      icon: "mdi-cloud-check-outline",
+                      size: "22"
+                    }),
+                    _cache[44] || (_cache[44] = _createElementVNode("span", null, "当前没有正在上传的文件", -1))
+                  ]))
             ])
           ]),
           _: 1
@@ -4001,6 +4009,6 @@ return (_ctx, _cache) => {
 }
 
 };
-const Page = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-17be2ee0"]]);
+const Page = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-47f6b6d0"]]);
 
 export { Page as default };

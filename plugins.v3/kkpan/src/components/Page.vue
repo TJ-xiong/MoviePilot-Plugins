@@ -68,42 +68,6 @@
             </div>
           </div>
 
-          <!-- 当前上传任务 -->
-          <div class="qk-card qk-card--uploads">
-            <div class="qk-card__header">
-              <span class="qk-card__title d-flex align-center">
-                <v-icon icon="mdi-cloud-upload-outline" size="18" color="#6366f1" class="mr-1" />
-                当前上传
-              </span>
-              <v-chip size="x-small" variant="tonal" color="primary">{{ activeUploads.length }} 个任务</v-chip>
-            </div>
-            <div v-if="activeUploads.length" class="qk-upload-list">
-              <div v-for="upload in activeUploads" :key="upload.id" class="qk-upload-item">
-                <div class="qk-upload-item__top">
-                  <div class="qk-upload-item__name" :title="upload.name">
-                    <v-icon :icon="upload.is_folder ? 'mdi-folder-upload-outline' : 'mdi-file-upload-outline'" size="18" />
-                    <span>{{ upload.name }}</span>
-                  </div>
-                  <span class="qk-upload-item__percent">{{ upload.progress || 0 }}%</span>
-                </div>
-                <div v-if="upload.current_file" class="qk-upload-item__current" :title="upload.current_file">
-                  {{ upload.is_folder ? '当前文件：' : '' }}{{ upload.current_file }}
-                </div>
-                <v-progress-linear
-                  :model-value="Number(upload.progress || 0)"
-                  color="primary"
-                  height="8"
-                  rounded
-                />
-                <div class="qk-upload-item__status">{{ upload.status === 'queued' ? '等待后台任务启动' : '正在上传' }}</div>
-              </div>
-            </div>
-            <div v-else class="qk-upload-empty">
-              <v-icon icon="mdi-cloud-check-outline" size="22" />
-              <span>当前没有正在上传的文件</span>
-            </div>
-          </div>
-
           <!-- 空间统计卡片 -->
           <div class="qk-card qk-card--space qk-desktop-only-space">
             <div class="qk-card__header">
@@ -319,6 +283,44 @@
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </v-col>
+
+      <!-- 当前上传任务：放在状态与用户信息下方，占满整行 -->
+      <v-col cols="12" class="qk-panel-col">
+        <div class="qk-card qk-card--uploads">
+          <div class="qk-card__header">
+            <span class="qk-card__title d-flex align-center">
+              <v-icon icon="mdi-cloud-upload-outline" size="18" color="#6366f1" class="mr-1" />
+              当前上传
+            </span>
+            <v-chip size="x-small" variant="tonal" color="primary">{{ activeUploads.length }} 个任务</v-chip>
+          </div>
+          <div v-if="activeUploads.length" class="qk-upload-list">
+            <div v-for="upload in activeUploads" :key="upload.id" class="qk-upload-item">
+              <div class="qk-upload-item__top">
+                <div class="qk-upload-item__name" :title="upload.name">
+                  <v-icon :icon="upload.is_folder ? 'mdi-folder-upload-outline' : 'mdi-file-upload-outline'" size="18" />
+                  <span>{{ upload.name }}</span>
+                </div>
+                <span class="qk-upload-item__percent">{{ upload.progress || 0 }}%</span>
+              </div>
+              <div v-if="upload.current_file" class="qk-upload-item__current" :title="upload.current_file">
+                {{ upload.is_folder ? '当前文件：' : '' }}{{ upload.current_file }}
+              </div>
+              <v-progress-linear
+                :model-value="Number(upload.progress || 0)"
+                color="primary"
+                height="8"
+                rounded
+              />
+              <div class="qk-upload-item__status">{{ upload.status === 'queued' ? '等待后台任务启动' : '正在上传' }}</div>
+            </div>
+          </div>
+          <div v-else class="qk-upload-empty">
+            <v-icon icon="mdi-cloud-check-outline" size="22" />
+            <span>当前没有正在上传的文件</span>
           </div>
         </div>
       </v-col>
