@@ -1279,8 +1279,11 @@ class QuarkApi:
 
             def report_progress(progress: int) -> None:
                 transfer_progress_callback(progress)
-                self._report_task_progress(task_progress_callback, progress)
+                self._report_task_progress(
+                    task_progress_callback, progress, text=local_path.name
+                )
 
+            report_progress(0)
             file_size = local_path.stat().st_size
 
             mime_type, _ = mimetypes.guess_type(str(local_path))
@@ -1400,7 +1403,12 @@ class QuarkApi:
         """
         is_root = _progress_state is None
         if is_root and task_progress_callback:
-            _progress_state = {"tracking": False}
+            _progress_state = {
+                "tracking": False,
+                "root_path": local_path,
+                "last_reported": 0,
+                "last_file": None,
+            }
             try:
                 total_weight = sum(
                     max(child.stat().st_size, 1)
@@ -1409,13 +1417,17 @@ class QuarkApi:
                 )
                 _progress_state = {
                     "tracking": True,
+                    "root_path": local_path,
                     "total_weight": total_weight,
                     "completed_weight": 0,
                     "last_reported": 0,
+                    "last_file": None,
                 }
             except Exception as err:
                 logger.debug(f"【夸克网盘】统计文件夹上传进度失败: {err}")
-            self._report_task_progress(task_progress_callback, 0)
+            self._report_task_progress(
+                task_progress_callback, 0, text=local_path.name
+            )
 
         folder_name = new_name or local_path.name
         cloud_folder = self.create_folder(target_dir, folder_name)
@@ -1438,30 +1450,35 @@ class QuarkApi:
                     file_weight = max(child.stat().st_size, 1)
 
                 def report_folder_progress(
-                    progress: int,
+                    value: int,
+                    text: Optional[str] = None,
                     current_weight: Optional[int] = file_weight,
                 ) -> None:
                     if not task_progress_callback:
                         return
-                    if (
-                        not _progress_state
-                        or not _progress_state.get("tracking")
-                        or not _progress_state.get("total_weight")
-                        or current_weight is None
-                    ):
+                    if not _progress_state:
                         return
-                    completed = _progress_state["completed_weight"]
-                    total = _progress_state["total_weight"]
-                    current_weight_progress = (
-                        current_weight * min(max(progress, 0), 100) / 100
-                    )
-                    overall = int(
-                        100 * (completed + current_weight_progress) / total
-                    )
-                    if overall > _progress_state["last_reported"]:
+                    current_text = child.relative_to(
+                        _progress_state["root_path"]
+                    ).as_posix()
+                    overall = _progress_state["last_reported"]
+                    if _progress_state.get("total_weight") and current_weight is not None:
+                        completed = _progress_state["completed_weight"]
+                        total = _progress_state["total_weight"]
+                        current_weight_progress = (
+                            current_weight * min(max(value, 0), 100) / 100
+                        )
+                        overall = max(overall, int(
+                            100 * (completed + current_weight_progress) / total
+                        ))
+                    if (
+                        overall > _progress_state["last_reported"]
+                        or current_text != _progress_state["last_file"]
+                    ):
                         _progress_state["last_reported"] = overall
+                        _progress_state["last_file"] = current_text
                         self._report_task_progress(
-                            task_progress_callback, overall
+                            task_progress_callback, overall, text=current_text
                         )
 
                 if not self.upload(
@@ -1469,7 +1486,7 @@ class QuarkApi:
                     child,
                     task_progress_callback=(
                         report_folder_progress
-                        if _progress_state and _progress_state.get("tracking")
+                        if task_progress_callback
                         else None
                     ),
                 ):
@@ -1483,19 +1500,31 @@ class QuarkApi:
                     )
                     if overall > _progress_state["last_reported"]:
                         _progress_state["last_reported"] = overall
-                        self._report_task_progress(task_progress_callback, overall)
+                        current_text = child.relative_to(
+                            _progress_state["root_path"]
+                        ).as_posix()
+                        self._report_task_progress(
+                            task_progress_callback, overall, text=current_text
+                        )
         if is_root and task_progress_callback:
-            self._report_task_progress(task_progress_callback, 100)
+            self._report_task_progress(
+                task_progress_callback, 100, text=f"{folder_name} 上传完成"
+            )
         return cloud_folder
 
     @staticmethod
     def _report_task_progress(
-        progress_callback: Optional[Callable], progress: int
+        progress_callback: Optional[Callable],
+        progress: int,
+        text: Optional[str] = None,
     ) -> None:
         if not progress_callback:
             return
         try:
-            progress_callback(max(0, min(100, int(progress))))
+            progress_callback(
+                value=max(0, min(100, int(progress))),
+                text=text,
+            )
         except Exception as err:
             # 后台任务进度上报失败不能中断真实的网盘上传。
             logger.debug(f"【夸克网盘】上报后台任务进度失败: {err}")

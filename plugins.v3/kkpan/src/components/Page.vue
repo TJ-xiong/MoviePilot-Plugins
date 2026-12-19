@@ -68,6 +68,42 @@
             </div>
           </div>
 
+          <!-- 当前上传任务 -->
+          <div class="qk-card qk-card--uploads">
+            <div class="qk-card__header">
+              <span class="qk-card__title d-flex align-center">
+                <v-icon icon="mdi-cloud-upload-outline" size="18" color="#6366f1" class="mr-1" />
+                当前上传
+              </span>
+              <v-chip size="x-small" variant="tonal" color="primary">{{ activeUploads.length }} 个任务</v-chip>
+            </div>
+            <div v-if="activeUploads.length" class="qk-upload-list">
+              <div v-for="upload in activeUploads" :key="upload.id" class="qk-upload-item">
+                <div class="qk-upload-item__top">
+                  <div class="qk-upload-item__name" :title="upload.name">
+                    <v-icon :icon="upload.is_folder ? 'mdi-folder-upload-outline' : 'mdi-file-upload-outline'" size="18" />
+                    <span>{{ upload.name }}</span>
+                  </div>
+                  <span class="qk-upload-item__percent">{{ upload.progress || 0 }}%</span>
+                </div>
+                <div v-if="upload.current_file" class="qk-upload-item__current" :title="upload.current_file">
+                  {{ upload.is_folder ? '当前文件：' : '' }}{{ upload.current_file }}
+                </div>
+                <v-progress-linear
+                  :model-value="Number(upload.progress || 0)"
+                  color="primary"
+                  height="8"
+                  rounded
+                />
+                <div class="qk-upload-item__status">{{ upload.status === 'queued' ? '等待后台任务启动' : '正在上传' }}</div>
+              </div>
+            </div>
+            <div v-else class="qk-upload-empty">
+              <v-icon icon="mdi-cloud-check-outline" size="22" />
+              <span>当前没有正在上传的文件</span>
+            </div>
+          </div>
+
           <!-- 空间统计卡片 -->
           <div class="qk-card qk-card--space qk-desktop-only-space">
             <div class="qk-card__header">
@@ -337,6 +373,7 @@ const status = reactive({
 })
 
 const loading = ref(false)
+const activeUploads = ref([])
 const saving = ref(false)
 const qrLoading = ref(false)
 const qrRendering = ref(false)
@@ -352,6 +389,8 @@ let qrRenderRequestSeq = 0
 let pollSessionSeq = 0
 let pollRequestSeq = 0
 let statusRefreshRequestSeq = 0
+let uploadTimer = null
+let uploadRefreshPending = false
 
 const hasPendingQr = computed(() => Boolean(qrUrl.value || qrCodeImage.value))
 const shouldShowQrMeta = computed(() => !status.logged_in && (hasPendingQr.value || qrLoading.value || qrRendering.value || qrCountdown.value > 0))
@@ -485,6 +524,19 @@ async function request(path, options = {}) {
     ...options,
   })
   return response.json()
+}
+
+async function refreshUploads() {
+  if (uploadRefreshPending) return
+  uploadRefreshPending = true
+  try {
+    const result = await request('/uploads')
+    activeUploads.value = Array.isArray(result?.uploads) ? result.uploads : []
+  } catch (error) {
+    console.debug('获取当前上传列表失败', error)
+  } finally {
+    uploadRefreshPending = false
+  }
 }
 
 const setMessage = (type, text) => {
@@ -732,12 +784,18 @@ onMounted(async () => {
     privacyMode.value = false
   }
   detectDarkMode()
+  refreshUploads()
+  uploadTimer = setInterval(refreshUploads, 2000)
   await refreshStatus(false)
 })
 
 onBeforeUnmount(() => {
   stopPolling()
   stopQrCountdown()
+  if (uploadTimer) {
+    clearInterval(uploadTimer)
+    uploadTimer = null
+  }
 })
 
 watch(privacyMode, value => {
@@ -1074,6 +1132,81 @@ watch(isDarkMode, async (value, oldValue) => {
 .qk-card--status {
   flex: 0 0 auto;
   min-height: var(--qk-status-card-min-height);
+}
+
+.qk-card--uploads {
+  flex: 0 0 auto;
+}
+
+.qk-upload-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.qk-upload-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  border-radius: 12px;
+  background: rgba(var(--v-theme-on-surface), 0.035);
+}
+
+.qk-upload-item__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.qk-upload-item__name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.qk-upload-item__name span,
+.qk-upload-item__current {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qk-upload-item__name span {
+  min-width: 0;
+}
+
+.qk-upload-item__percent {
+  flex-shrink: 0;
+  color: rgb(var(--v-theme-primary));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.qk-upload-item__current,
+.qk-upload-item__status,
+.qk-upload-empty {
+  color: rgba(var(--v-theme-on-surface), 0.56);
+  font-size: 11px;
+}
+
+.qk-upload-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  border: 1px dashed rgba(var(--v-theme-on-surface), 0.14);
+  border-radius: 12px;
 }
 
 .qk-card--space {

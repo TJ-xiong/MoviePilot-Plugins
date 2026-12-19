@@ -44,7 +44,7 @@ class Kkpan(_PluginBase):
     # 插件图标
     plugin_icon = "kkpan.png"
     # 插件版本
-    plugin_version = "1.0.5"
+    plugin_version = "1.0.6"
     # 插件作者
     plugin_author = "TJ-xiong"
     # 作者主页
@@ -85,6 +85,8 @@ class Kkpan(_PluginBase):
         初始化插件。
         """
         super().__init__()
+        self._active_uploads: Dict[str, Dict[str, Any]] = {}
+        self._active_uploads_lock = threading.RLock()
 
     # ==================== 辅助方法 ====================
 
@@ -274,6 +276,13 @@ class Kkpan(_PluginBase):
                 "summary": "轮询扫码登录状态",
             },
             {
+                "path": "/uploads",
+                "endpoint": self._get_active_uploads,
+                "auth": "bear",
+                "methods": ["GET"],
+                "summary": "获取当前上传列表",
+            },
+            {
                 "path": "/login/logout",
                 "endpoint": self.logout,
                 "auth": "bear",
@@ -319,6 +328,52 @@ class Kkpan(_PluginBase):
         ]
 
     # ==================== API 实现 ====================
+
+    def _get_active_uploads(self) -> Dict[str, List[Dict[str, Any]]]:
+        """返回当前仍在排队或上传的文件列表。"""
+        with self._active_uploads_lock:
+            uploads = [dict(upload) for upload in self._active_uploads.values()]
+        uploads.sort(key=lambda upload: upload.get("started_at") or "")
+        return {"uploads": uploads}
+
+    def _run_tracked_upload(
+        self,
+        upload_id: str,
+        fileitem: schemas.FileItem,
+        path: Path,
+        new_name: Optional[str],
+        progress_callback: Optional[Callable] = None,
+    ) -> Optional[schemas.FileItem]:
+        """运行上传并把进度同步到状态页与 MoviePilot 后台任务。"""
+        with self._active_uploads_lock:
+            upload = self._active_uploads.get(upload_id)
+            if upload:
+                upload.update(status="uploading", current_file=path.name)
+
+        def report_progress(value: int, text: Optional[str] = None) -> None:
+            value = max(0, min(100, int(value)))
+            with self._active_uploads_lock:
+                upload = self._active_uploads.get(upload_id)
+                if upload:
+                    upload["progress"] = value
+                    upload["status"] = "uploading"
+                    if text:
+                        upload["current_file"] = text
+            if progress_callback:
+                try:
+                    progress_callback(value=value, text=text or path.name)
+                except Exception as err:
+                    logger.debug(f"【夸克网盘】更新后台上传任务进度失败: {err}")
+
+        item = self._quark_api.upload(
+            fileitem,
+            path,
+            new_name,
+            task_progress_callback=report_progress,
+        )
+        if not item:
+            raise RuntimeError(f"夸克网盘上传失败：{path.name}")
+        return item
 
     def _get_config(self) -> Dict[str, Any]:
         """
@@ -1014,10 +1069,6 @@ class Kkpan(_PluginBase):
         if not self._quark_api:
             return None
 
-        add_once_job = getattr(scheduler_sdk, "add_plugin_once_job", None)
-        if not add_once_job:
-            return self._quark_api.upload(fileitem, path, new_name)
-
         upload_state = {
             "started": False,
             "cancelled": False,
@@ -1027,6 +1078,34 @@ class Kkpan(_PluginBase):
         state_lock = threading.Lock()
         completed = threading.Event()
         upload_id = uuid.uuid4().hex
+        add_once_job = getattr(scheduler_sdk, "add_plugin_once_job", None)
+        with self._active_uploads_lock:
+            self._active_uploads[upload_id] = {
+                "id": upload_id,
+                "name": new_name or path.name,
+                "current_file": path.name,
+                "is_folder": path.is_dir(),
+                "progress": 0,
+                "status": "queued" if add_once_job else "uploading",
+                "started_at": datetime.now().isoformat(timespec="seconds"),
+            }
+
+        def upload_directly() -> Optional[schemas.FileItem]:
+            # 注册失败也可能留下稍后执行的任务，先在同一把锁下确定唯一上传者。
+            with state_lock:
+                fallback_to_direct = not upload_state["started"]
+                if fallback_to_direct:
+                    upload_state["cancelled"] = True
+            if not fallback_to_direct:
+                completed.wait()
+                if upload_state["error"]:
+                    logger.error(f"【夸克网盘】后台上传任务失败: {upload_state['error']}")
+                return upload_state["item"]
+            try:
+                return self._run_tracked_upload(upload_id, fileitem, path, new_name)
+            except Exception as err:
+                logger.error(f"【夸克网盘】上传失败: {err}")
+                return None
 
         def run_upload(_plugin: "Kkpan", progress_callback: Optional[Callable] = None):
             with state_lock:
@@ -1034,14 +1113,13 @@ class Kkpan(_PluginBase):
                     return False
                 upload_state["started"] = True
             try:
-                item = _plugin._quark_api.upload(
+                item = _plugin._run_tracked_upload(
+                    upload_id,
                     fileitem,
                     path,
                     new_name,
-                    task_progress_callback=progress_callback,
+                    progress_callback=progress_callback,
                 )
-                if not item:
-                    raise RuntimeError(f"夸克网盘上传失败：{path.name}")
                 upload_state["item"] = item
                 return True
             except Exception as err:
@@ -1050,51 +1128,60 @@ class Kkpan(_PluginBase):
             finally:
                 completed.set()
 
-        # MoviePilot 要求一次性任务使用插件实例绑定方法；这里为每次上传
-        # 创建绑定入口，同时保留可由调度器注入的 progress_callback 参数。
-        task_func = MethodType(run_upload, self)
-        task_name = f"夸克网盘上传：{path.name}"
         try:
-            registered = add_once_job(
-                plugin_id=self.__class__.__name__,
-                job_id=f"upload_{upload_id}",
-                func=task_func,
-                name=task_name,
-            )
-        except Exception as err:
-            logger.warning(f"【夸克网盘】注册后台上传任务失败，改为直接上传: {err}")
-            return self._quark_api.upload(fileitem, path, new_name)
+            if not add_once_job:
+                return upload_directly()
 
-        if not registered:
-            return self._quark_api.upload(fileitem, path, new_name)
-
-        # 存储接口要求同步返回 FileItem。任务在 MoviePilot 调度线程运行，
-        # 调用方等待其结果；若任务长时间未启动，则撤销排队任务并直接上传。
-        if not completed.wait(timeout=30):
-            with state_lock:
-                fallback_to_direct = not upload_state["started"]
-                if fallback_to_direct:
-                    upload_state["cancelled"] = True
-            if fallback_to_direct:
-                remove_once_job = getattr(
-                    scheduler_sdk, "remove_plugin_once_job", None
+            # MoviePilot 要求一次性任务使用插件实例绑定方法；这里为每次上传
+            # 创建绑定入口，同时保留由调度器注入的 progress_callback 参数。
+            task_func = MethodType(run_upload, self)
+            try:
+                registered = add_once_job(
+                    plugin_id=self.__class__.__name__,
+                    job_id=f"upload_{upload_id}",
+                    func=task_func,
+                    name=f"夸克网盘上传：{path.name}",
                 )
-                if remove_once_job:
-                    try:
-                        remove_once_job(
-                            plugin_id=self.__class__.__name__,
-                            job_id=f"upload_{upload_id}",
-                        )
-                    except Exception as err:
-                        logger.debug(f"【夸克网盘】移除未启动上传任务失败: {err}")
-                logger.warning("【夸克网盘】后台上传任务未及时启动，改为直接上传")
-                return self._quark_api.upload(fileitem, path, new_name)
-            completed.wait()
+            except Exception as err:
+                logger.warning(f"【夸克网盘】注册后台上传任务失败，改为直接上传: {err}")
+                return upload_directly()
 
-        if upload_state["error"]:
-            logger.error(f"【夸克网盘】后台上传任务失败: {upload_state['error']}")
-            return None
-        return upload_state["item"]
+            if not registered:
+                return upload_directly()
+
+            # 存储接口要求同步返回 FileItem，因此等待后台任务的真实结果。
+            if not completed.wait(timeout=30):
+                with state_lock:
+                    fallback_to_direct = not upload_state["started"]
+                    if fallback_to_direct:
+                        upload_state["cancelled"] = True
+                if fallback_to_direct:
+                    remove_once_job = getattr(
+                        scheduler_sdk, "remove_plugin_once_job", None
+                    )
+                    if remove_once_job:
+                        try:
+                            remove_once_job(
+                                plugin_id=self.__class__.__name__,
+                                job_id=f"upload_{upload_id}",
+                            )
+                        except Exception as err:
+                            logger.debug(f"【夸克网盘】移除未启动上传任务失败: {err}")
+                    logger.warning("【夸克网盘】后台上传任务未及时启动，改为直接上传")
+                    with self._active_uploads_lock:
+                        upload = self._active_uploads.get(upload_id)
+                        if upload:
+                            upload["status"] = "uploading"
+                    return upload_directly()
+                completed.wait()
+
+            if upload_state["error"]:
+                logger.error(f"【夸克网盘】后台上传任务失败: {upload_state['error']}")
+                return None
+            return upload_state["item"]
+        finally:
+            with self._active_uploads_lock:
+                self._active_uploads.pop(upload_id, None)
 
     def delete_file(self, fileitem: schemas.FileItem) -> Optional[bool]:
         """
